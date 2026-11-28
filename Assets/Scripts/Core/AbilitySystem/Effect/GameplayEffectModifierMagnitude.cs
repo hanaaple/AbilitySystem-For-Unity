@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Core.Common;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -12,10 +13,11 @@ namespace Core.AbilitySystem.Effect
     {
         [SerializeField] [FormerlySerializedAs("magnitudeCalculationType")] private MagnitudeCalculationType _magnitudeCalculationType;
 
-        // ScalableFloat 전용. TODO Level 기반 커브 테이블로 교체 예정. 현재는 고정 float.
+        // TODO Level 기반 커브 테이블로 교체 예정. 현재는 고정 float.
+        [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.ScalableFloat)]
         [SerializeField] [FormerlySerializedAs("scalableFloatMagnitude")] private float _scalableFloatMagnitude;
 
-        // AttributeBased 전용. 캡처 어트리뷰트 기반 magnitude 계산 정의.
+        [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.AttributeBased)]
         [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedMagnitude _attributeBasedMagnitude;
 
         public MagnitudeCalculationType MagnitudeCalculationType => _magnitudeCalculationType;
