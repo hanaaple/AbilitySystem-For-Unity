@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -15,16 +16,27 @@ namespace Core.AbilitySystem.Effect
         [TextArea(2, 6)] [SerializeField] [FormerlySerializedAs("description")] private string _description;
 
         [SerializeField] [FormerlySerializedAs("type")] private GameplayEffectType _type;
+
+        [ConditionalShow(nameof(_type), GameplayEffectType.Duration)]
         [Min(0f)] [SerializeField] [FormerlySerializedAs("duration")] private float _duration;
+
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)]
         [Tooltip("0이면 주기 실행 없음. 0 초과면 해당 간격마다 반복 적용.")]
         [Min(0f)] [SerializeField] [FormerlySerializedAs("period")] private float _period;
 
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_period), ConditionalOp.Greater, 0f)]
         [Tooltip("true면 적용 즉시 1회 실행 후 주기마다 실행. false면 첫 주기 이후부터 실행.")]
         [SerializeField] [FormerlySerializedAs("executePeriodicEffectOnApplication")] private bool _executePeriodicEffectOnApplication = true;
 
+        // Instant는 활성 GE로 남지 않아 합칠 대상이 없다.
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)]
         [Tooltip("같은 GE가 다시 걸릴 때 기존 활성 GE에 합칠지. 합치면 새로 만들지 않고 아래 정책대로 갱신한다(스택 수는 1로 고정).")]
         [SerializeField] [FormerlySerializedAs("stackingType")] private GameplayEffectStackingType _stackingType;
+
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
         [SerializeField] [FormerlySerializedAs("stackDurationRefreshPolicy")] private GameplayEffectStackingDurationPolicy _stackDurationRefreshPolicy;
+
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)] [ConditionalShow(nameof(_period), ConditionalOp.Greater, 0f)]
         [SerializeField] [FormerlySerializedAs("stackPeriodResetPolicy")] private GameplayEffectStackingPeriodPolicy _stackPeriodResetPolicy;
 
         [SerializeField] [FormerlySerializedAs("modifiers")] private List<GameplayModifier> _modifiers;
