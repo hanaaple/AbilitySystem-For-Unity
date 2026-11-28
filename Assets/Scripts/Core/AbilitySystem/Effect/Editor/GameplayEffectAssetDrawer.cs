@@ -152,34 +152,21 @@ namespace Core.AbilitySystem.Effect.Editor
             EditorGUILayout.LabelField("Duration Policy", EditorStyles.boldLabel);
             EditorGUI.indentLevel++;
 
+            // 필드별 표시 조건은 GameplayEffectAsset 필드의 [ConditionalShow]가 정한다. 라벨만 단위·짧은 이름으로 바꾸고 툴팁은 필드 [Tooltip]을 쓴다.
             EditorGUILayout.PropertyField(_type, new GUIContent("Effect Type"));
+            EditorGUILayout.PropertyField(_duration, new GUIContent("Duration (s)"));
+            EditorGUILayout.PropertyField(_period, new GUIContent("Period (s)", _period.tooltip));
 
-            GameplayEffectType effectType = (GameplayEffectType)_type.enumValueIndex;
-
-            if (effectType == GameplayEffectType.Duration)
-            {
-                EditorGUILayout.PropertyField(_duration, new GUIContent("Duration (s)"));
-            }
-
-            if (effectType != GameplayEffectType.Instant)
-            {
-                // 라벨만 단위·짧은 이름으로 바꾸고 툴팁은 필드 [Tooltip]을 쓴다
-                EditorGUILayout.PropertyField(_period, new GUIContent("Period (s)", _period.tooltip));
-
-                if (_period.floatValue > Mathf.Epsilon)
-                {
-                    EditorGUI.indentLevel++;
-                    EditorGUILayout.PropertyField(_executeOnApplication, new GUIContent("Execute on Application", _executeOnApplication.tooltip));
-                    EditorGUI.indentLevel--;
-                }
-            }
+            EditorGUI.indentLevel++;
+            EditorGUILayout.PropertyField(_executeOnApplication, new GUIContent("Execute on Application", _executeOnApplication.tooltip));
+            EditorGUI.indentLevel--;
 
             EditorGUI.indentLevel--;
         }
 
-        // Instant는 활성 GE로 남지 않아 합칠 대상이 없다
         private void DrawStacking()
         {
+            // 묶음 제목은 필드가 아니라 [ConditionalShow]가 닿지 않는다 — _stackingType의 [ConditionalShow]와 같은 조건이라 함께 바꾼다.
             if ((GameplayEffectType)_type.enumValueIndex == GameplayEffectType.Instant)
             {
                 return;
@@ -188,15 +175,8 @@ namespace Core.AbilitySystem.Effect.Editor
             EditorGUILayout.LabelField("Stacking", EditorStyles.boldLabel);
             EditorGUI.indentLevel++;
             EditorGUILayout.PropertyField(_stackingType, new GUIContent("Stacking Type", _stackingType.tooltip));
-            if ((GameplayEffectStackingType)_stackingType.enumValueIndex != GameplayEffectStackingType.None)
-            {
-                EditorGUILayout.PropertyField(_stackDurationRefreshPolicy, new GUIContent("Duration Refresh"));
-                if (_period.floatValue > Mathf.Epsilon)
-                {
-                    EditorGUILayout.PropertyField(_stackPeriodResetPolicy, new GUIContent("Period Reset"));
-                }
-            }
-
+            EditorGUILayout.PropertyField(_stackDurationRefreshPolicy, new GUIContent("Duration Refresh"));
+            EditorGUILayout.PropertyField(_stackPeriodResetPolicy, new GUIContent("Period Reset"));
             EditorGUI.indentLevel--;
         }
 
