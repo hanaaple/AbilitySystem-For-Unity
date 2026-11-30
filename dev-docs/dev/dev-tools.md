@@ -8,30 +8,47 @@ Unity 에디터를 띄우지 않고 C# **컴파일 에러만** 잡는 방법이�
 
 | 것 | 위치 |
 |---|---|
-| 런타임 응답 파일 | `Library/Bee/artifacts/<dag>/Assembly-CSharp.rsp` (`<dag>`는 환경마다 다름, 예: `1900b0aE.dag`) |
-| 에디터 응답 파일 | `Library/Bee/artifacts/<dag>/Assembly-CSharp-Editor.rsp` |
+| 응답 파일 | `Library/Bee/artifacts/<dag>/<어셈블리>.rsp` (`<dag>`는 환경마다 다름, 예: `1900b0aE.dag`) |
 | 컴파일러 | `<Unity 설치>/Editor/Data/NetCoreRuntime/dotnet.exe` + `<Unity 설치>/Editor/Data/DotNetSdkRoslyn/csc.dll` (이 프로젝트: `C:/Program Files/Unity/Hub/Editor/6000.3.12f1`) |
+
+코드는 asmdef로 여러 어셈블리에 나뉜다. 아래는 의존 순서다 — 앞 단계가 뒤 단계의 참조가 된다.
+
+| 순서 | 어셈블리 | 참조하는 프로젝트 어셈블리 |
+|---|---|---|
+| 1 | `Core` | — |
+| 2 | `Game` · `Core.Editor` · `Test.FieldOffset.Samples` | Core |
+| 3 | `Game.Editor` · `Test.FieldOffset.Editor` | Core·Core.Editor·Game / Core·Game·Samples |
+| 4 | `Assembly-CSharp` (asmdef 밖 `Assets/` 코드) | Core·Core.Editor·Game·Game.Editor |
+| 5 | `Assembly-CSharp-Editor` (asmdef 밖 `Editor/` 코드) | 위 전부 + Assembly-CSharp |
+
+파일이 어느 어셈블리에 들어가는지는 `grep -l "<파일 경로>" Library/Bee/artifacts/<dag>/*.rsp`로 찾는다. 바뀐 파일이 든 어셈블리와, 그 어셈블리를 참조하는 뒤 단계 어셈블리를 모두 컴파일한다(바뀐 시그니처를 쓰는 쪽이 뒤에 있다).
 
 ### 절차
 
 작업 디렉터리는 **프로젝트 루트**다(응답 파일 안의 경로가 상대 경로).
 
-1. 두 응답 파일을 임시 폴더로 복사한다 — 예: `runtime.rsp`, `editor.rsp`.
-2. 각 사본에서 출력 줄을 고친다. **Library 쪽 산출물을 덮어쓰지 않게** 하기 위해서다.
-   - `-out:"…"` → 임시 폴더 경로(`Runtime.dll`·`Editor.dll`).
-   - `-refout:"…"` 줄은 지운다(남기면 Unity의 `Assembly-CSharp.ref.dll`을 덮어쓴다).
-3. Unity가 마지막으로 컴파일한 뒤 새로 만든 `.cs`는 따옴표 경로로 한 줄씩 추가하고, 지운 파일은 줄을 지운다. 런타임 파일은 `runtime.rsp`에만, `Editor/` 폴더 파일은 `editor.rsp`에만 넣는다(양쪽에 넣으면 같은 타입이 두 번 정의돼 가짜 에러가 난다).
-4. 런타임을 먼저 컴파일한다.
-5. 에디터는 `editor.rsp`의 `-r:"Library/Bee/artifacts/<dag>/Assembly-CSharp.ref.dll"` 줄을 **4에서 만든 `Runtime.dll`로 바꾼 사본**으로 컴파일한다. 바꾸지 않으면 Unity가 예전에 만든 런타임 API로 검사해, 바뀐 시그니처를 놓치거나 가짜 에러가 난다.
-6. 판정: 종료 코드 0이고 출력에 `error`가 없으면 통과. 경고는 이번에 손댄 파일 것만 본다(기존 경고가 많다).
+1. 컴파일할 어셈블리의 응답 파일을 임시 폴더로 복사하며 고친다. **Library 쪽 산출물을 덮어쓰지 않고, 방금 만든 결과로 검사하기** 위해서다.
+   - `-out:"…"` → 임시 폴더의 `<어셈블리>.dll`.
+   - `-refout:"…"` 줄은 지운다(남기면 Unity의 `<어셈블리>.ref.dll`을 덮어쓴다).
+   - 프로젝트 어셈블리 참조 `-r:"Library/Bee/artifacts/<dag>/<어셈블리>.ref.dll"` → 임시 폴더에서 앞 단계가 만든 `<어셈블리>.dll`. 바꾸지 않으면 Unity가 예전에 만든 API로 검사해, 바뀐 시그니처를 놓치거나 가짜 에러가 난다.
+2. Unity가 마지막으로 컴파일한 뒤 새로 만든 `.cs`는 그 파일이 속할 어셈블리의 응답 파일에만 따옴표 경로로 한 줄씩 추가하고, 지운 파일은 줄을 지운다(두 어셈블리에 넣으면 같은 타입이 두 번 정의돼 가짜 에러가 난다).
+3. 위 표의 순서대로 컴파일한다.
+4. 판정: 모든 어셈블리가 종료 코드 0이고 출력에 `error`가 없으면 통과. 경고는 이번에 손댄 파일 것만 본다(기존 경고가 많다).
 
 ```bash
-S=<임시 폴더>; U="C:/Program Files/Unity/Hub/Editor/6000.3.12f1/Editor/Data"
-"$U/NetCoreRuntime/dotnet.exe" "$U/DotNetSdkRoslyn/csc.dll" @"$S/runtime.rsp" > "$S/runtime.log" 2>&1; echo "runtime exit=$?"
-sed "s#^-r:\"Library/Bee/artifacts/<dag>/Assembly-CSharp.ref.dll\"#-r:\"$S/Runtime.dll\"#" "$S/editor.rsp" > "$S/editor2.rsp"
-"$U/NetCoreRuntime/dotnet.exe" "$U/DotNetSdkRoslyn/csc.dll" @"$S/editor2.rsp" > "$S/editor.log" 2>&1; echo "editor exit=$?"
-grep -E "error" "$S/runtime.log" "$S/editor.log"
+D=Library/Bee/artifacts/<dag>; S=<임시 폴더>; U="C:/Program Files/Unity/Hub/Editor/6000.3.12f1/Editor/Data"
+for a in Core Game Core.Editor Game.Editor Assembly-CSharp Assembly-CSharp-Editor; do   # 필요한 어셈블리만, 위 표 순서로
+  sed -e "/^-refout:/d" -e "s#^-out:\".*\"#-out:\"$S/$a.dll\"#" \
+      -e "s#^-r:\"$D/\(Core\|Game\|Core.Editor\|Game.Editor\|Test.FieldOffset.Samples\|Assembly-CSharp\)\.ref\.dll\"#-r:\"$S/\1.dll\"#" "$D/$a.rsp" > "$S/$a.rsp"
+  "$U/NetCoreRuntime/dotnet.exe" "$U/DotNetSdkRoslyn/csc.dll" @"$S/$a.rsp" > "$S/$a.log" 2>&1; echo "$a exit=$?"
+done
+grep -h " error " "$S"/*.log
 ```
+
+치환한 참조가 실제로 임시 폴더를 가리키는지(`grep -- "-r:\"$S" "$S"/*.rsp`)도 본다. 이번에 컴파일하지 않은 어셈블리를 가리키면 그 dll이 없어 에러가 난다 — 그 어셈블리도 컴파일하거나, 그 참조는 치환에서 뺀다.
+
+- **Git Bash에서는 임시 폴더를 `C:/…` 형식으로 쓴다.** csc는 `/c/…` 경로를 `D:\c/…`처럼 잘못 읽어 소스를 못 찾는다(CS2001).
+- **작업 트리 변경 중 일부만 커밋할 때는 커밋될 상태로 컴파일한다.** 커밋에서 빼는 `.cs`(`git diff --name-only -- '*.cs'` — 작업 트리와 index가 다른 파일)는 `git show ":<경로>"`로 index 기준본을 임시 폴더에 꺼내고, 응답 파일의 그 파일 줄을 꺼낸 경로로 바꾼다. 스테이징한 뒤 커밋 전에 돌린다.
 
 ### 한계
 

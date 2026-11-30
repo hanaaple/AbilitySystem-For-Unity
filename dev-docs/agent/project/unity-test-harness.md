@@ -1,6 +1,6 @@
 # unity-test-harness — Unity에서 테스트 돌리는 절차
 
-**이 프로젝트에서 셀프체크·NUnit·Play 테스트를 돌리는 방법.** 원칙은 [../core/test-harness.md](../core/test-harness.md). 상위: [HARNESS.md](HARNESS.md).
+**이 프로젝트에서 셀프체크·NUnit·Play 테스트를 돌리고 에디터 GUI를 실제 화면으로 확인하는 방법.** 원칙은 [../core/test-harness.md](../core/test-harness.md). 상위: [HARNESS.md](HARNESS.md).
 Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tools.md) '컴파일 확인'. Unity MCP 연결은 → 같은 문서 'Unity MCP'.
 
 ---
@@ -13,8 +13,10 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
 ## 셀프체크·PlayMode 테스트
 
 - **셀프체크(에디터):** `EditorApplication.ExecuteMenuItem("Tools/Ability System/Run … Self-Check")` + `Application.logMessageReceived`로 결과 줄(`passed N / failed N`)을 모은다. 새 파일을 만든 뒤엔 `AssetDatabase.Refresh()` 먼저. GA 셀프체크는 `Assets/_Test` 폴더에 임시 에셋을 만든다 — 폴더가 없으면 만들고 돌린다.
+  - GA 셀프체크는 `AssetDatabase.SaveAssets()`를 불러 **메모리에서 수정된(dirty) 다른 에셋까지 디스크에 저장한다**(인스펙터에서 바꿔 둔 테스트 GE 값이 이렇게 저장된 적이 있다). 돌린 뒤 `git status`로 에셋 변경을 보고, 테스트가 만들지 않은 변경이 있으면 되돌리지 말고 유저에게 알린다.
 - **PlayMode 테스트:** `Assets/Scripts/Test/*PlayModeTest.cs` 컴포넌트를 저장하지 않는 씬에 붙이고 Play → 결과 줄 `[… Self-Check] passed N / failed N`(Editor.log). Aggregator PlayMode는 ASC를 같은 오브젝트에 붙이고 `Assets/_Test/` GE 5개(`GE_DefaultAttributes_PlayModeTest`·`GE_HealthBoost`·`GE_InstantHeal`·`GE_SpeedFromHealth_*`)를 직렬화 필드에 배선한다 — `Setup PlayMode Test` 메뉴는 열린 씬을 저장하므로 쓰지 않는다.
   - 열린 씬에 저장 안 된 변경이 있으면 씬을 바꾸지 않고 임시 씬을 **추가(Additive)**로 열어 거기에 붙인다. Play를 끈 뒤 임시 씬은 저장하지 않고 닫는다.
+  - Play 중에 붙일 때는 `SceneManager.CreateScene`으로 런타임 임시 씬을 만들고 `SceneManager.MoveGameObjectToScene`으로 옮겨 붙여도 된다 — Play를 끄면 함께 사라지고 저장되지 않는다. 직렬화 필드 배선은 같은 명령에서 `SerializedObject`로 한다(`Start` 전).
   - 열린 씬에 설정 창이 있으면 포커스가 빠질 때 `timeScale`이 0이 돼 시간 기반 테스트가 멈춘다 — '격리'를 Play 직후 적용해 막는다.
 - **임시 에셋 지우기:** MCP에선 `DeleteAsset`이 거부된다 → [dev-tools.md](../../dev/dev-tools.md) 'MCP에서 막히거나 조용히 틀리는 것'.
 
@@ -32,9 +34,32 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
   4. `EditorApplication.playModeStateChanged`의 `ExitingPlayMode`에서 가상 장치 제거·진짜 장치 `EnableDevice`. Play를 끈 뒤 장치가 켜졌는지·입력 설정이 돌아왔는지 확인한다 — Play를 끈 직후 명령에선 복원 전 값이 읽힐 수 있어 다음 명령에서 다시 본다. 이 처리기가 안 불려 진짜 장치가 꺼진 채 남은 적이 있다 — 한 번은 Play 중 재컴파일로 도메인이 다시 로드돼 처리기가 사라진 것이었다. 그래서 **Play를 끄는 명령 안에서 먼저** 이름이 `Test`로 시작하는 장치를 지우고 꺼진 장치를 `EnableDevice`로 복원한 뒤 `isPlaying = false`로 한다(처리기는 예비로 둔다). 그 전에 `EditorApplication.update` 콜백을 떼거나 끝난 뒤 입력을 넣지 않게 한다 — 지운 장치에 입력을 넣으면 예외가 난다.
 - **Play 중엔 `AssetDatabase.Refresh`·코드 편집을 하지 않는다.** Play를 끈 명령 바로 다음 명령에선 아직 `isPlaying`이 참일 수 있다 — 꺼진 것을 따로 확인한 뒤 Refresh한다. Play 중 재컴파일되면 런타임 필드가 비어 null 참조가 쏟아지고(ASC.Update 등) 게임 버그처럼 보인다.
 - 테스트 명령마다 위 4의 종료 정리를 넣는다. 빠뜨리면 가상 장치가 남아 다음 명령이 `TestKB1`처럼 이름이 바뀐 장치를 만들고, 이름으로 찾은 옛 장치(꺼짐)에 입력을 넣게 된다.
-- **화면 확인:** `Camera.main`을 RenderTexture로 Render → PNG를 scratchpad에 저장 → Read(UI Toolkit 오버레이는 안 찍힌다). UI까지 보려면 `ScreenCapture.CaptureScreenshot`(Game 뷰 크기 그대로). Scene 뷰는 `Unity_Camera_Capture`(카메라 ID 없이). 에디터 창(인스펙터 등)을 `InternalEditorUtility.ReadScreenPixel`로 찍지 않는다 — 모니터 화면을 그대로 읽어 Unity를 가린 유저의 다른 창이 찍힌다(찍힌 파일은 바로 지움). 에디터 창은 다시 그려도 예외가 없는지만 보고, 화면 모양은 유저 확인으로 남긴다.
+- **화면 확인:** `Camera.main`을 RenderTexture로 Render → PNG를 scratchpad에 저장 → Read(UI Toolkit 오버레이는 안 찍힌다). UI까지 보려면 `ScreenCapture.CaptureScreenshot`(Game 뷰 크기 그대로). Scene 뷰는 `Unity_Camera_Capture`(카메라 ID 없이). 에디터 창(인스펙터 등)은 아래 '에디터 GUI 확인'.
 - **구간(트리거) 테스트에서 순간이동하지 않는다** — `CharacterController`를 껐다 켜 옮기면 `OnTriggerExit`이 오지 않아 구간이 캐릭터를 안에 있는 것으로 남긴다. 들어가는 건 순간이동해도 되지만 나가는 건 입력으로 걸어 나간다.
 - **결과 수집:** 콘솔이 다른 로그로 덮이면 `%LOCALAPPDATA%/Unity/Editor/Editor.log`를 grep한다.
+
+---
+
+## 에디터 GUI 확인 — 실제 화면
+
+**인스펙터·드로어·에디터 창을 만들거나 고치면 실제로 그려진 화면을 보고 확인한다**(원칙 → [../core/test-harness.md](../core/test-harness.md) 1). Play는 필요 없다.
+
+- **방법(전용 캡처 창):** 메뉴 항목을 단 **임시 에디터 스크립트**에 `EditorWindow`를 하나 두고 —
+  1. `OnGUI`에서 대상을 그린다. 에셋·컴포넌트 인스펙터는 `Editor.CreateEditor(대상).OnInspectorGUI()`, 드로어 하나만이면 `EditorGUI.PropertyField`.
+  2. Repaint 이벤트 끝에서 몇 번(10회 정도) 그린 뒤 `Texture2D.ReadPixels(new Rect(0, 0, 폭×ppp, 높이×ppp), 0, 0)`(`ppp` = `EditorGUIUtility.pixelsPerPoint`) → PNG를 scratchpad에 저장 → Read로 본다. 위아래 뒤집힘 없음.
+  3. 창은 `ShowUtility()`로 열고, 저장한 뒤 닫는다. `EditorApplication.update`에서 `Repaint()`를 불러야 백그라운드에서도 그린다.
+  - 유저의 선택·인스펙터를 건드리지 않고, Unity가 백그라운드·**최소화** 상태여도 찍힌다.
+  - 보고 싶은 상태(목록·접기 펼침, 값)는 찍기 전에 `SerializedProperty.isExpanded`·값으로 맞춘다. 대상 에셋은 임시 폴더에 만든다.
+- **무엇을 보나:** 바꾼 칸이 기대한 모양(라벨·값·위젯)으로 나오는지, 겹침·잘림·빈 공간(높이 계산과 그리기 불일치), 접었을 때 요약 줄.
+- **안 되는 것(시도해 확인함):**
+  - 유저 인스펙터에 대상을 선택시켜 찍기 — Unity가 백그라운드면 인스펙터가 새 선택을 그리지 않아 빈 화면이고, 유저 선택도 바뀐다.
+  - 내부 `GUIView.GrabPixels`(창의 `m_Parent`) — 빈 배경만 나온다.
+  - Win32 `PrintWindow`(Unity 창만 읽음) — Unity 전체 화면은 찍히지만 최소화되면 못 찍고, 위처럼 인스펙터가 비어 있다.
+  - `InternalEditorUtility.ReadScreenPixel` — 모니터 화면을 그대로 읽어 Unity를 가린 유저의 다른 창이 찍힌다(찍힌 파일은 바로 지움).
+- **못 보는 것:** 클릭해야 뜨는 팝업(태그 피커·드롭다운 등)의 내용은 이 방법으로 확인하지 않았다 — 필요하면 방법을 먼저 찾고, 못 찾으면 유저 확인으로 남긴다.
+- **끝나면:** 캡처 창을 닫고, 임시 스크립트·에셋은 디스크에서 지운 뒤 `AssetDatabase.Refresh()`(MCP에선 `DeleteAsset`이 거부됨 → [dev-tools.md](../../dev/dev-tools.md) 'MCP에서 막히거나 조용히 틀리는 것').
+
+---
 
 ### `Unity_RunCommand` 제약
 

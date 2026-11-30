@@ -25,6 +25,7 @@
 - 논리 단위로 나눈다. 관심사가 다르면 커밋을 쪼갠다.
 - 기본 브랜치(`main`)에 직접 커밋하지 않는다. 작업 브랜치를 먼저 만든다.
 - `git add -A`·`git commit -a`는 관계없는 작업 중 변경까지 담을 수 있다. 스테이징 뒤 `git status`로 확인하고, 애매하면 경로를 지정해 add 한다.
+- `commit, push, pr` 직전에 해당 브랜치 명의 성격과 변경사항이 적절한지 확인한다.
 
 ## PR
 
@@ -40,5 +41,8 @@
   - 충돌 없음: `gh pr view <번호> --json mergeable,mergeStateStatus`
   - 리뷰·코멘트 (CI는 아직 없다)
   - base가 `main`인지
+- 스택 PR(앞 PR의 브랜치를 base로 쌓은 PR)은 아래쪽부터 병합한다.
+  - 앞 PR을 병합하면 다음 PR의 base를 `main`으로 바꾸고(`gh pr edit <번호> --base main`), 변경 파일이 그 PR 범위만 남았는지 본 뒤 병합한다.
+  - 앞 PR의 브랜치는 스택을 다 병합한 뒤 지운다. base 브랜치를 직접 지우면 그 브랜치를 base로 둔 PR이 닫힌다(GitHub 동작 — 이 저장소에서 직접 겪진 않음).
 - 병합한 뒤 원격 작업 브랜치는 지운다.
 - 로컬은 `git fetch` → `git merge --ff-only origin/main`으로 갱신한다.

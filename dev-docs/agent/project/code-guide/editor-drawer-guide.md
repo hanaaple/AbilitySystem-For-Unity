@@ -83,6 +83,7 @@
 - **메뉴/드롭다운 라벨은 `ObjectNames.NicifyVariableName`** 으로 통일.
 - **콜백(GenericMenu·AdvancedDropdown) 안에서는 `SerializedProperty`를 재조회**한다(`serializedObject` +
   `propertyPath`). 콜백 시점에 원래 프로퍼티가 무효화될 수 있다.
+- **만들거나 고친 GUI는 실제로 그려진 화면으로 확인한다** — 절차는 [unity-test-harness.md](../unity-test-harness.md) '에디터 GUI 확인'.
 - **높이(`GetPropertyHeight`)와 그리기(`OnGUI`)의 소스를 일치**시킨다. 높이는 리플렉션 필드 수로,
   그리기는 배열로 계산하는 식으로 어긋나면 "공간은 잡히는데 내용은 빈" 증상이 난다.
 
