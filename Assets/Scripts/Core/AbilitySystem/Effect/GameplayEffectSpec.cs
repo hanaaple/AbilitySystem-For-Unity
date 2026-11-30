@@ -10,6 +10,9 @@ namespace Core.AbilitySystem.Effect
     /// </summary>
     public sealed class GameplayEffectSpec
     {
+        // SetByCaller 값. 키는 정확히 같은 태그만 맞는다(부모 태그로 찾지 않음).
+        private readonly Dictionary<GameplayTag, float> _setByCallerTagMagnitudes;
+
         public GameplayEffectAsset Definition { get; }
         public GameplayEffectContextHandle Context { get; private set; }
         public float Level { get; private set; }
@@ -45,6 +48,7 @@ namespace Core.AbilitySystem.Effect
             Context = context;
             Level = level;
             Duration = definition.Duration;
+            _setByCallerTagMagnitudes = new Dictionary<GameplayTag, float>();
 
             Initialize();
         }
@@ -52,7 +56,7 @@ namespace Core.AbilitySystem.Effect
         /// <summary>
         /// 적용 시점에 대상별로 복제하는 복사 생성자 — <see cref="Initialize"/>를 재실행하지 않고(Source 재캡처·execution 재resolve 없음) 상태만 옮긴다.
         /// 복사 심도: Definition·Executions는 공유(불변/무상태), Context·Level·Duration은 값 복사, Modifiers는 배열 값 복사(struct 슬롯이라 독립),
-        /// CapturedRelevantAttributes·CapturedSourceTags·CapturedTargetTags는 깊은 복사 — 대상별 target 캡처가 서로 덮어쓰지 않게.
+        /// CapturedRelevantAttributes·CapturedSourceTags·CapturedTargetTags·SetByCaller 값은 깊은 복사 — 대상별 target 캡처와 활성 GE의 SetByCaller 갱신이 서로 덮어쓰지 않게.
         /// </summary>
         private GameplayEffectSpec(GameplayEffectSpec other)
         {
@@ -60,6 +64,7 @@ namespace Core.AbilitySystem.Effect
             Context = other.Context;
             Level = other.Level;
             Duration = other.Duration;
+            _setByCallerTagMagnitudes = new Dictionary<GameplayTag, float>(other._setByCallerTagMagnitudes);
 
             // struct 슬롯 배열이라 Clone()=값 복사=독립. magnitude는 target 캡처 후 CalculateModifierMagnitudes가 다시 채운다.
             Modifiers = (GameplayModifierSpec[])other.Modifiers.Clone();
@@ -91,6 +96,43 @@ namespace Core.AbilitySystem.Effect
         public void SetContext(GameplayEffectContextHandle newContext)
         {
             Context = newContext;
+        }
+
+        /// <summary>SetByCaller 값을 넣는다. 적용 전에 넣어야 magnitude에 반영된다 — 활성 GE의 값은 ASC의 UpdateActiveGameplayEffectSetByCallerMagnitude로 바꾼다. 무효 태그는 무시한다.</summary>
+        /// <remarks>UE: FGameplayEffectSpec::SetSetByCallerMagnitude</remarks>
+        public void SetSetByCallerMagnitude(GameplayTag dataTag, float magnitude)
+        {
+            if (dataTag.IsValid())
+            {
+                _setByCallerTagMagnitudes[dataTag] = magnitude;
+            }
+        }
+
+        /// <summary>SetByCaller 값을 합친다. 이미 넣은 태그는 덮어쓰지 않는다.</summary>
+        /// <remarks>UE: FGameplayEffectSpec::MergeSetByCallerMagnitudes</remarks>
+        public void MergeSetByCallerMagnitudes(IReadOnlyDictionary<GameplayTag, float> magnitudes)
+        {
+            foreach (KeyValuePair<GameplayTag, float> pair in magnitudes)
+            {
+                _setByCallerTagMagnitudes.TryAdd(pair.Key, pair.Value);
+            }
+        }
+
+        /// <summary>SetByCaller 값을 꺼낸다. 넣지 않은 태그면 <paramref name="defaultIfNotFound"/>를 돌려주고, <paramref name="warnIfNotFound"/>면 에러를 남긴다.</summary>
+        /// <remarks>UE: FGameplayEffectSpec::GetSetByCallerMagnitude</remarks>
+        public float GetSetByCallerMagnitude(GameplayTag dataTag, bool warnIfNotFound = true, float defaultIfNotFound = 0f)
+        {
+            if (dataTag.IsValid() && _setByCallerTagMagnitudes.TryGetValue(dataTag, out float magnitude))
+            {
+                return magnitude;
+            }
+
+            if (warnIfNotFound)
+            {
+                Debug.LogError($"[GESpec] '{Definition.name}'에 SetByCaller 값 '{dataTag}'이 설정되지 않았다 — {defaultIfNotFound}을 쓴다.");
+            }
+
+            return defaultIfNotFound;
         }
 
         /// <summary>레벨만 바꾼다. magnitude 재계산은 호출부가 한다.</summary>

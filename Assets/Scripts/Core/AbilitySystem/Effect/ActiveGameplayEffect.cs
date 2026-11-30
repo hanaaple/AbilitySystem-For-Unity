@@ -3,7 +3,8 @@ namespace Core.AbilitySystem.Effect
     public sealed class ActiveGameplayEffect
     {
         public ActiveGameplayEffectHandle Handle { get; }
-        public GameplayEffectSpec Spec { get; }
+        /// <summary>적용된 Spec. 같은 GE를 다시 걸어 합쳐지면 새 적용의 Spec으로 바뀐다.</summary>
+        public GameplayEffectSpec Spec { get; internal set; }
 
         /// <summary>이 effect가 적용된 대상 ASC. 컨테이너를 아직 두지 않아 effect가 직접 보유한다.</summary>
         public AbilitySystemComponent Owner { get; }

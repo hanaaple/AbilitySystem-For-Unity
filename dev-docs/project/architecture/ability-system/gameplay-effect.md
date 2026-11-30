@@ -34,9 +34,10 @@ GE Modifier와 Execution의 Calculation Modifier가 같은 구조체를 쓴다.
 |---|---|---|
 | `ScalableFloat` | 고정 float | ✅ (레벨 커브 🔜) |
 | `AttributeBased` | `(capturedValue + PreMultiplyAdditive) * Coefficient + PostMultiplyAdditive` — 값을 어디서·어떻게 가져오는지는 → [capture](capture.md) | ✅ |
-| `CustomCalculationClass` · `SetByCaller` | 인스펙터 자리만, 계산 실패 → 0 + 경고 | 🔜 |
+| `SetByCaller` | Spec에 태그 키로 넣은 값 (UE: `FSetByCallerFloat`). 키는 `DataTag`만 — UE의 `DataName`(이름 키)은 없다. 넣지 않은 태그는 에러 로그 + 0 | ✅ |
+| `CustomCalculationClass` | 인스펙터 자리만, 계산 실패 → 0 + 경고 | 🔜 |
 
-magnitude는 **적용 시 Target 캡처 직후**와 **주기 실행마다** `CalculateModifierMagnitudes`가 채운다. 지속형에서 캡처 대상이 바뀌면 aggregator가 다시 계산한다 → [aggregator](aggregator.md).
+magnitude는 **적용 시 Target 캡처 직후**와 **주기 실행마다** `CalculateModifierMagnitudes`가 채운다. 지속형에서 캡처 대상이 바뀌면 aggregator가 다시 계산한다 → [aggregator](aggregator.md). SetByCaller 값은 적용 전에 Spec에 넣고(`SetSetByCallerMagnitude`), 이미 걸린 GE는 ASC `UpdateActiveGameplayEffectSetByCallerMagnitude(s)`로 바꾸면 다시 계산한다.
 
 ### 연산 (`GameplayModifierOperation` 6종)
 
@@ -78,7 +79,7 @@ flowchart TD
     D --> E{"GE type?"}
     E -->|Instant| F["ExecuteActiveEffectsFrom → OnApplied → 적용 알림<br/>→ Invalid Handle"]
     E -->|"Duration / Infinite"| S{"합칠 활성 GE?<br/>(스택 설정)"}
-    S -->|있음| ST["기존 GE의 시간·주기 갱신 → 기존 Handle"]
+    S -->|있음| ST["기존 GE의 Spec을 새 Spec으로 교체 · mod 다시 걸기<br/>→ 시간·주기 갱신 → 기존 Handle"]
     S -->|없음| G["활성 등록 · Handle 발급 · Component.OnActiveGameplayEffectAdded<br/>(false면 억제된 채 시작)"]
     G --> H["켜져 있으면 부여 태그 +1,<br/>period 0이면 aggregator에 mod 등록"]
     H --> I["OnApplied → 적용 알림 → (period > 0 · 적용 시 실행) 주기 1회"]
@@ -122,7 +123,7 @@ flowchart TD
 | `stackDurationRefreshPolicy` | 합칠 때 지속 시간을 처음부터 다시 셀지 |
 | `stackPeriodResetPolicy` | 합칠 때 주기를 지금부터 다시 셀지(리셋하면 "적용 시 실행"도 다시) |
 
-합칠 때 새 GE를 만들지 않고 **기존 GE의 시간만** 갱신한다 — Spec·modifier·부여 태그는 처음 것 그대로다. UE는 기존 Spec을 새 Spec으로 바꾸고 스택 수를 더한다. 스택 수 2 이상(상한·스택 수만큼 세기·만료 정책)은 🔜.
+합칠 때 새 GE를 만들지 않고 기존 GE의 시간을 갱신하며, **Spec은 새 적용의 것으로 바꾼다**(UE와 같음) — 레벨·컨텍스트·SetByCaller 값·magnitude가 새 적용 기준이 되고, 걸려 있던 modifier는 새 magnitude로 다시 걸린다. 부여 태그는 같은 GE라 그대로다. UE는 스택 수도 더한다 — 스택 수 2 이상(상한·스택 수만큼 세기·만료 정책)은 🔜.
 
 ## Context · Spec 부가 정보
 
@@ -208,7 +209,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `FGameplayModifierInfo` / `FGameplayEffectModifierMagnitude` | `GameplayModifier` / `GameplayEffectModifierMagnitude` | 연산 6종으로 축소 |
 | `UGameplayEffectExecutionCalculation` + `FGameplayEffectExecutionDefinition` | `GameplayEffectExecution` + `GameplayEffectExecutionDefinition` | SO가 임의 클래스를 못 담아 AQN으로 저장. `PassedInTags`·Conditional GE·Transient 집계기 없음 |
 | `UGameplayEffectComponent` | `GameplayEffectComponent` | 같은 훅 지점 |
-| 스택(`StackingType`·갱신 정책·스택 수) | 스택 수 1 | 합치기·시간 갱신만 |
+| 스택(`StackingType`·갱신 정책·스택 수) | 스택 수 1 | 합치기·시간 갱신·Spec 교체 |
 | `FGameplayEffectQuery` | `GameplayEffectQuery` | 블루프린트 델리게이트·서버 권한 검사 없음 |
 | `FGameplayEffectContext::AddHitResult` · `Duplicate` | 같음(`RaycastHit` 하나) | Origin·공유 포인터 없음 |
 | `FGameplayEffectSpec::SetDuration` | `SetDuration` | 잠금·지속 시간 캡처 없음 |
@@ -224,7 +225,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | GE 스택 수 2 이상 | 상한·스택 수만큼 modifier 세기·만료 정책 |
 | Gameplay Cue | GE 적용/해제 시 연출 트리거 |
 | ScalableFloat 커브 | Magnitude를 Level 커브로 (현재 고정 float) |
-| Magnitude 확장 | `SetByCaller` · `CustomCalculationClass` |
+| Magnitude 확장 | `CustomCalculationClass` |
 | Execution 부가 | Transient 집계기 · `PassedInTags` · Conditional GE |
 | 부가 Component | Chance to Apply · Additional Effects |
 | 데이터 검증 | 잘못된 GE 조합을 에디터에서 알리는 체계(UE `IsDataValid`) |

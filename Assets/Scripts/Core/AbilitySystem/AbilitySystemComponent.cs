@@ -658,6 +658,18 @@ namespace Core.AbilitySystem
             }
         }
 
+        /// <remarks>UE: UAbilitySystemComponent::UpdateActiveGameplayEffectSetByCallerMagnitude</remarks>
+        public void UpdateActiveGameplayEffectSetByCallerMagnitude(ActiveGameplayEffectHandle handle, GameplayTag setByCallerTag, float newValue)
+        {
+            _activeGameplayEffectsContainer.UpdateActiveGameplayEffectSetByCallerMagnitude(handle, setByCallerTag, newValue);
+        }
+
+        /// <remarks>UE: UAbilitySystemComponent::UpdateActiveGameplayEffectSetByCallerMagnitudes</remarks>
+        public void UpdateActiveGameplayEffectSetByCallerMagnitudes(ActiveGameplayEffectHandle handle, IReadOnlyDictionary<GameplayTag, float> newSetByCallerValues)
+        {
+            _activeGameplayEffectsContainer.UpdateActiveGameplayEffectSetByCallerMagnitudes(handle, newSetByCallerValues);
+        }
+
         /// <summary>지금 걸려 있는 GE 전부(읽기 전용). 디버그 표시·조회용 — 바꾸려면 Apply/Remove를 쓴다.</summary>
         /// <remarks>UE: UAbilitySystemComponent::GetActiveGameplayEffects</remarks>
         public IEnumerable<ActiveGameplayEffect> GetActiveGameplayEffects()

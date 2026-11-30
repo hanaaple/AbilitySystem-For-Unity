@@ -116,7 +116,8 @@ _asc.RemoveActiveGameplayEffect(handle);
 | `GameplayTags` 모듈 | `GameplayTag` · `GameplayTagContainer` · `GameplayTagQuery` · `GameplayTagsManager` + 에디터 | ✅ | → [gameplay-tag](gameplay-tag.md) |
 | `FGameplayTagCountContainer` | `GameplayTagCountContainer` | ✅ | ASC 소유 태그·Loose 태그·태그 이벤트 |
 | `UGameplayAbility` | `GameplayAbilityAsset` + `GameplayAbility` | ✅ | 생명주기·코스트/쿨다운·태그·입력 → [gameplay-ability](gameplay-ability.md) |
-| `SetByCaller` / `ScalableFloat`(Curve) / Custom Calculation | (자리만) | 🔜 | Magnitude 확장 |
+| `FSetByCallerFloat` | `SetByCallerMagnitude` + Spec `SetSetByCallerMagnitude` | ✅ | 태그 키만(`DataName` 없음) |
+| `ScalableFloat`(Curve) / Custom Calculation | (자리만) | 🔜 | Magnitude 확장 |
 | `UAbilityTask` · GameplayEvent · AbilityTriggers | (없음) | 🔜 | |
 | `GameplayCue` | (없음) | 🔜 | 연출 |
 | Prediction / Replication (네트워크) | (미채택) | ❌ | 네트워크 레이어가 없어 레플리케이션 설계 자체가 성립하지 않음 (로컬 전용) |

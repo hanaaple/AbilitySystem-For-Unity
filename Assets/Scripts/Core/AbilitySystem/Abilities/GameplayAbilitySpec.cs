@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using Core.AbilitySystem.Effect;
+using Core.AbilitySystem.Tag;
 
 namespace Core.AbilitySystem.Abilities
 {
@@ -24,6 +26,10 @@ namespace Core.AbilitySystem.Abilities
 
         /// <summary>이 어빌리티를 부여한 출처(예: 장비 아이템). 없으면 null.</summary>
         public UnityEngine.Object SourceObject { get; }
+
+        /// <summary>이 어빌리티가 만드는 GE Spec에 미리 넣을 SetByCaller 값. <see cref="GameplayAbility.MakeOutgoingGameplayEffectSpec(GameplayAbilitySpecHandle, GameplayAbilityGameObjectInfo, GameplayEffectAsset, float)"/>가 병합해, 코스트처럼 호출측이 Spec을 직접 못 만지는 GE에도 값이 들어간다.</summary>
+        /// <remarks>UE: FGameplayAbilitySpec::SetByCallerTagMagnitudes</remarks>
+        public Dictionary<GameplayTag, float> SetByCallerTagMagnitudes { get; } = new();
 
         /// <summary>이 Spec에 묶인 입력이 지금 눌려 있는지.</summary>
         /// <remarks>UE: FGameplayAbilitySpec::InputPressed</remarks>

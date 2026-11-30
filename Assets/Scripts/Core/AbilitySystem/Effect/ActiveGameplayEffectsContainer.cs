@@ -235,6 +235,40 @@ namespace Core.AbilitySystem.Effect
             UpdateAllAggregatorModMagnitudes(effect);
         }
 
+        /// <summary>활성 GE의 SetByCaller 값 하나를 바꾸고 magnitude를 다시 계산해 aggregator에 반영한다.</summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::UpdateActiveGameplayEffectSetByCallerMagnitude</remarks>
+        public void UpdateActiveGameplayEffectSetByCallerMagnitude(ActiveGameplayEffectHandle handle, GameplayTag setByCallerTag, float newValue)
+        {
+            ActiveGameplayEffect effect = GetActiveGameplayEffect(handle);
+            if (effect == null)
+            {
+                return;
+            }
+
+            effect.Spec.SetSetByCallerMagnitude(setByCallerTag, newValue);
+            effect.Spec.CalculateModifierMagnitudes();
+            UpdateAllAggregatorModMagnitudes(effect);
+        }
+
+        /// <summary>활성 GE의 SetByCaller 값 여러 개를 바꾸고 magnitude를 한 번만 다시 계산해 aggregator에 반영한다.</summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::UpdateActiveGameplayEffectSetByCallerMagnitudes</remarks>
+        public void UpdateActiveGameplayEffectSetByCallerMagnitudes(ActiveGameplayEffectHandle handle, IReadOnlyDictionary<GameplayTag, float> newSetByCallerValues)
+        {
+            ActiveGameplayEffect effect = GetActiveGameplayEffect(handle);
+            if (effect == null)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<GameplayTag, float> pair in newSetByCallerValues)
+            {
+                effect.Spec.SetSetByCallerMagnitude(pair.Key, pair.Value);
+            }
+
+            effect.Spec.CalculateModifierMagnitudes();
+            UpdateAllAggregatorModMagnitudes(effect);
+        }
+
         /// <summary>
         /// GE의 AddBase 모디파이어를 지금 적용해도 어트리뷰트가 음수가 되지 않는지(코스트 확인용). 다른 연산은 보지 않고, 어트리뷰트 세트가 없는 어트리뷰트는 건너뛴다.
         /// </summary>
@@ -593,6 +627,8 @@ namespace Core.AbilitySystem.Effect
         private ActiveGameplayEffectHandle ApplyToExistingStack(ActiveGameplayEffect stackable, GameplayEffectSpec appliedSpec)
         {
             GameplayEffectAsset def = stackable.Spec.Definition;
+            ReplaceStackedSpec(stackable, appliedSpec);
+
             if (def.StackDurationRefreshPolicy == GameplayEffectStackingDurationPolicy.RefreshOnSuccessfulApplication)
             {
                 RestartActiveGameplayEffectDuration(stackable);
@@ -615,6 +651,29 @@ namespace Core.AbilitySystem.Effect
             }
 
             return handle;
+        }
+
+        /// <summary>
+        /// 합쳐지는 GE의 Spec을 새 적용의 Spec으로 바꾼다 — 레벨·컨텍스트·SetByCaller 값·magnitude가 새 적용 기준이 된다.
+        /// 걸려 있는 mod는 핸들로 찾아 새 magnitude로 다시 걸고, 라이브 캡처 연결도 새 Spec 것으로 옮긴다. 꺼진 GE는 다시 켤 때 새 Spec으로 건다.
+        /// </summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::ApplyGameplayEffectSpec의 스택 분기(ExistingStackableGE->Spec = Spec)</remarks>
+        private void ReplaceStackedSpec(ActiveGameplayEffect stackable, GameplayEffectSpec appliedSpec)
+        {
+            // AddActiveGameplayEffectGrantedTagsAndModifiers가 mod·연결을 건 상태인지 — 여기서 바꾸는 범위와 맞춘다
+            bool modsApplied = !stackable.IsInhibited && stackable.Spec.Definition.Period <= 0f;
+            if (modsApplied)
+            {
+                stackable.Spec.CapturedRelevantAttributes.UnregisterLinkedAggregatorCallbacks(stackable.Handle);
+            }
+
+            stackable.Spec = appliedSpec;
+
+            if (modsApplied)
+            {
+                appliedSpec.CapturedRelevantAttributes.RegisterLinkedAggregatorCallbacks(stackable.Handle);
+                UpdateAllAggregatorModMagnitudes(stackable);
+            }
         }
 
         /// <summary>지속 시간을 지금부터 다시 센다.</summary>
