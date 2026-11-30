@@ -627,6 +627,8 @@ namespace Core.AbilitySystem.Effect
         private ActiveGameplayEffectHandle ApplyToExistingStack(ActiveGameplayEffect stackable, GameplayEffectSpec appliedSpec)
         {
             GameplayEffectAsset def = stackable.Spec.Definition;
+            ReplaceStackedSpec(stackable, appliedSpec);
+
             if (def.StackDurationRefreshPolicy == GameplayEffectStackingDurationPolicy.RefreshOnSuccessfulApplication)
             {
                 RestartActiveGameplayEffectDuration(stackable);
@@ -649,6 +651,29 @@ namespace Core.AbilitySystem.Effect
             }
 
             return handle;
+        }
+
+        /// <summary>
+        /// 합쳐지는 GE의 Spec을 새 적용의 Spec으로 바꾼다 — 레벨·컨텍스트·SetByCaller 값·magnitude가 새 적용 기준이 된다.
+        /// 걸려 있는 mod는 핸들로 찾아 새 magnitude로 다시 걸고, 라이브 캡처 연결도 새 Spec 것으로 옮긴다. 꺼진 GE는 다시 켤 때 새 Spec으로 건다.
+        /// </summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::ApplyGameplayEffectSpec의 스택 분기(ExistingStackableGE->Spec = Spec)</remarks>
+        private void ReplaceStackedSpec(ActiveGameplayEffect stackable, GameplayEffectSpec appliedSpec)
+        {
+            // AddActiveGameplayEffectGrantedTagsAndModifiers가 mod·연결을 건 상태인지 — 여기서 바꾸는 범위와 맞춘다
+            bool modsApplied = !stackable.IsInhibited && stackable.Spec.Definition.Period <= 0f;
+            if (modsApplied)
+            {
+                stackable.Spec.CapturedRelevantAttributes.UnregisterLinkedAggregatorCallbacks(stackable.Handle);
+            }
+
+            stackable.Spec = appliedSpec;
+
+            if (modsApplied)
+            {
+                appliedSpec.CapturedRelevantAttributes.RegisterLinkedAggregatorCallbacks(stackable.Handle);
+                UpdateAllAggregatorModMagnitudes(stackable);
+            }
         }
 
         /// <summary>지속 시간을 지금부터 다시 센다.</summary>

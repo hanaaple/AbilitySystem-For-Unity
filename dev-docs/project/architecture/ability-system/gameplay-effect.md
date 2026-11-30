@@ -79,7 +79,7 @@ flowchart TD
     D --> E{"GE type?"}
     E -->|Instant| F["ExecuteActiveEffectsFrom → OnApplied → 적용 알림<br/>→ Invalid Handle"]
     E -->|"Duration / Infinite"| S{"합칠 활성 GE?<br/>(스택 설정)"}
-    S -->|있음| ST["기존 GE의 시간·주기 갱신 → 기존 Handle"]
+    S -->|있음| ST["기존 GE의 Spec을 새 Spec으로 교체 · mod 다시 걸기<br/>→ 시간·주기 갱신 → 기존 Handle"]
     S -->|없음| G["활성 등록 · Handle 발급 · Component.OnActiveGameplayEffectAdded<br/>(false면 억제된 채 시작)"]
     G --> H["켜져 있으면 부여 태그 +1,<br/>period 0이면 aggregator에 mod 등록"]
     H --> I["OnApplied → 적용 알림 → (period > 0 · 적용 시 실행) 주기 1회"]
@@ -123,7 +123,7 @@ flowchart TD
 | `stackDurationRefreshPolicy` | 합칠 때 지속 시간을 처음부터 다시 셀지 |
 | `stackPeriodResetPolicy` | 합칠 때 주기를 지금부터 다시 셀지(리셋하면 "적용 시 실행"도 다시) |
 
-합칠 때 새 GE를 만들지 않고 **기존 GE의 시간만** 갱신한다 — Spec·modifier·부여 태그는 처음 것 그대로다. UE는 기존 Spec을 새 Spec으로 바꾸고 스택 수를 더한다. 스택 수 2 이상(상한·스택 수만큼 세기·만료 정책)은 🔜.
+합칠 때 새 GE를 만들지 않고 기존 GE의 시간을 갱신하며, **Spec은 새 적용의 것으로 바꾼다**(UE와 같음) — 레벨·컨텍스트·SetByCaller 값·magnitude가 새 적용 기준이 되고, 걸려 있던 modifier는 새 magnitude로 다시 걸린다. 부여 태그는 같은 GE라 그대로다. UE는 스택 수도 더한다 — 스택 수 2 이상(상한·스택 수만큼 세기·만료 정책)은 🔜.
 
 ## Context · Spec 부가 정보
 
@@ -209,7 +209,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `FGameplayModifierInfo` / `FGameplayEffectModifierMagnitude` | `GameplayModifier` / `GameplayEffectModifierMagnitude` | 연산 6종으로 축소 |
 | `UGameplayEffectExecutionCalculation` + `FGameplayEffectExecutionDefinition` | `GameplayEffectExecution` + `GameplayEffectExecutionDefinition` | SO가 임의 클래스를 못 담아 AQN으로 저장. `PassedInTags`·Conditional GE·Transient 집계기 없음 |
 | `UGameplayEffectComponent` | `GameplayEffectComponent` | 같은 훅 지점 |
-| 스택(`StackingType`·갱신 정책·스택 수) | 스택 수 1 | 합치기·시간 갱신만 |
+| 스택(`StackingType`·갱신 정책·스택 수) | 스택 수 1 | 합치기·시간 갱신·Spec 교체 |
 | `FGameplayEffectQuery` | `GameplayEffectQuery` | 블루프린트 델리게이트·서버 권한 검사 없음 |
 | `FGameplayEffectContext::AddHitResult` · `Duplicate` | 같음(`RaycastHit` 하나) | Origin·공유 포인터 없음 |
 | `FGameplayEffectSpec::SetDuration` | `SetDuration` | 잠금·지속 시간 캡처 없음 |
