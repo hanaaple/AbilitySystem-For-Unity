@@ -235,6 +235,40 @@ namespace Core.AbilitySystem.Effect
             UpdateAllAggregatorModMagnitudes(effect);
         }
 
+        /// <summary>활성 GE의 SetByCaller 값 하나를 바꾸고 magnitude를 다시 계산해 aggregator에 반영한다.</summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::UpdateActiveGameplayEffectSetByCallerMagnitude</remarks>
+        public void UpdateActiveGameplayEffectSetByCallerMagnitude(ActiveGameplayEffectHandle handle, GameplayTag setByCallerTag, float newValue)
+        {
+            ActiveGameplayEffect effect = GetActiveGameplayEffect(handle);
+            if (effect == null)
+            {
+                return;
+            }
+
+            effect.Spec.SetSetByCallerMagnitude(setByCallerTag, newValue);
+            effect.Spec.CalculateModifierMagnitudes();
+            UpdateAllAggregatorModMagnitudes(effect);
+        }
+
+        /// <summary>활성 GE의 SetByCaller 값 여러 개를 바꾸고 magnitude를 한 번만 다시 계산해 aggregator에 반영한다.</summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::UpdateActiveGameplayEffectSetByCallerMagnitudes</remarks>
+        public void UpdateActiveGameplayEffectSetByCallerMagnitudes(ActiveGameplayEffectHandle handle, IReadOnlyDictionary<GameplayTag, float> newSetByCallerValues)
+        {
+            ActiveGameplayEffect effect = GetActiveGameplayEffect(handle);
+            if (effect == null)
+            {
+                return;
+            }
+
+            foreach (KeyValuePair<GameplayTag, float> pair in newSetByCallerValues)
+            {
+                effect.Spec.SetSetByCallerMagnitude(pair.Key, pair.Value);
+            }
+
+            effect.Spec.CalculateModifierMagnitudes();
+            UpdateAllAggregatorModMagnitudes(effect);
+        }
+
         /// <summary>
         /// GE의 AddBase 모디파이어를 지금 적용해도 어트리뷰트가 음수가 되지 않는지(코스트 확인용). 다른 연산은 보지 않고, 어트리뷰트 세트가 없는 어트리뷰트는 건너뛴다.
         /// </summary>

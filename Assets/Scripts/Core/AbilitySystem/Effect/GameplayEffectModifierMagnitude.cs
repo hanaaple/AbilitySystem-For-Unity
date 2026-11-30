@@ -20,12 +20,19 @@ namespace Core.AbilitySystem.Effect
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.AttributeBased)]
         [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedMagnitude _attributeBasedMagnitude;
 
+        [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.SetByCaller)]
+        [SerializeField] private SetByCallerMagnitude _setByCallerMagnitude;
+
         public MagnitudeCalculationType MagnitudeCalculationType => _magnitudeCalculationType;
 
         /// <summary>AttributeBased 계산 정의. <see cref="MagnitudeCalculationType"/>가 AttributeBased일 때만 의미가 있다.</summary>
         public AttributeBasedMagnitude AttributeBasedMagnitude => _attributeBasedMagnitude;
 
-        /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 고정값, AttributeBased면 spec 캡처값으로. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
+        /// <summary>SetByCaller 정의. <see cref="MagnitudeCalculationType"/>가 SetByCaller일 때만 의미가 있다.</summary>
+        /// <remarks>UE: FGameplayEffectModifierMagnitude::GetSetByCallerFloat</remarks>
+        public SetByCallerMagnitude SetByCallerMagnitude => _setByCallerMagnitude;
+
+        /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 고정값, AttributeBased면 spec 캡처값, SetByCaller면 spec에 태그로 넣은 값. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
         /// <remarks>UE: FGameplayEffectModifierMagnitude::AttemptCalculateMagnitude</remarks>
         public bool AttemptCalculateMagnitude(GameplayEffectSpec spec, out float outCalculatedMagnitude)
         {
@@ -47,9 +54,15 @@ namespace Core.AbilitySystem.Effect
                         break;
                     }
 
+                    // 값이 없어도 계산 성공으로 둔다 — 없다는 에러는 Spec 조회가 남기고, 기본값이 그대로 magnitude가 된다
+                    case MagnitudeCalculationType.SetByCaller:
+                    {
+                        outCalculatedMagnitude = spec.GetSetByCallerMagnitude(_setByCallerMagnitude.DataTag);
+                        break;
+                    }
+
                     // 구현 전이라 계산 실패로 돌려, 조용히 0이 되지 않고 Spec이 경고를 남기게 한다
                     case MagnitudeCalculationType.CustomCalculationClass:
-                    case MagnitudeCalculationType.SetByCaller:
                     {
                         outCalculatedMagnitude = 0;
                         bCanCalc = false;

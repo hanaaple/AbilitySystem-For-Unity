@@ -15,7 +15,6 @@ MonoBehaviour:
   _tags:
   - A.B.C
   - A.C
-  - ASD
   - Ability.ActivateFail.CanActivateAbility
   - Ability.ActivateFail.Cooldown
   - Ability.ActivateFail.Cost
@@ -23,6 +22,7 @@ MonoBehaviour:
   - Ability.ActivateFail.TagsMissing
   - Ability.Aim
   - Ability.Sprint
+  - ASD
   - Cooldown.Dummy.Attack
   - Cooldown.NormalAttack
   - Cooldown.Pickup.Respawn
@@ -31,6 +31,7 @@ MonoBehaviour:
   - Gameplay.Zone.Head
   - Movement.Mode.Falling
   - Movement.Mode.Walking
+  - SetByCaller.Damage
   - State.Aiming
   - State.Combat
   - State.Dashing

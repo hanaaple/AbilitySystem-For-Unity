@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Core.AbilitySystem.Tag.Editor;
 using Core.Common.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -15,6 +16,7 @@ namespace Core.AbilitySystem.Effect.Editor
     {
         private const string MagnitudeCalculationTypeName = "_magnitudeCalculationType";
         private const string ScalableFloatMagnitudeName = "_scalableFloatMagnitude";
+        private const string SetByCallerDataTagPath = "_setByCallerMagnitude._dataTag";
 
         private const string Title = "Modifier Magnitude";
         private const float LineGap = 4f;
@@ -108,7 +110,7 @@ namespace Core.AbilitySystem.Effect.Editor
         // 대응 필드가 없어 [ConditionalShow]로 표현할 수 없는 타입 — 안내만 그린다.
         private static bool IsPlanned(MagnitudeCalculationType calc)
         {
-            return calc is MagnitudeCalculationType.CustomCalculationClass or MagnitudeCalculationType.SetByCaller;
+            return calc == MagnitudeCalculationType.CustomCalculationClass;
         }
 
         /// <summary>Calc Type을 뺀 직계 자식 필드(Calc Type별 값). 새 Calc Type은 필드 + [ConditionalShow]만 추가하면 여기 잡힌다.</summary>
@@ -143,8 +145,14 @@ namespace Core.AbilitySystem.Effect.Editor
                     return $"{calcLabel}  {scalableFloat.floatValue:0.###}";
                 }
 
-                case MagnitudeCalculationType.CustomCalculationClass:
                 case MagnitudeCalculationType.SetByCaller:
+                {
+                    SerializedProperty setByCallerDataTag = property.FindPropertyRelative(SetByCallerDataTagPath);
+                    List<string> tagNames = GameplayTagPropertyHandle.ReadTagNames(setByCallerDataTag, false);
+                    return tagNames.Count > 0 ? $"{calcLabel}  {tagNames[0]}" : $"{calcLabel}  (태그 없음)";
+                }
+
+                case MagnitudeCalculationType.CustomCalculationClass:
                 {
                     return $"{calcLabel} (구현 예정)";
                 }

@@ -34,9 +34,10 @@ GE Modifier와 Execution의 Calculation Modifier가 같은 구조체를 쓴다.
 |---|---|---|
 | `ScalableFloat` | 고정 float | ✅ (레벨 커브 🔜) |
 | `AttributeBased` | `(capturedValue + PreMultiplyAdditive) * Coefficient + PostMultiplyAdditive` — 값을 어디서·어떻게 가져오는지는 → [capture](capture.md) | ✅ |
-| `CustomCalculationClass` · `SetByCaller` | 인스펙터 자리만, 계산 실패 → 0 + 경고 | 🔜 |
+| `SetByCaller` | Spec에 태그 키로 넣은 값 (UE: `FSetByCallerFloat`). 키는 `DataTag`만 — UE의 `DataName`(이름 키)은 없다. 넣지 않은 태그는 에러 로그 + 0 | ✅ |
+| `CustomCalculationClass` | 인스펙터 자리만, 계산 실패 → 0 + 경고 | 🔜 |
 
-magnitude는 **적용 시 Target 캡처 직후**와 **주기 실행마다** `CalculateModifierMagnitudes`가 채운다. 지속형에서 캡처 대상이 바뀌면 aggregator가 다시 계산한다 → [aggregator](aggregator.md).
+magnitude는 **적용 시 Target 캡처 직후**와 **주기 실행마다** `CalculateModifierMagnitudes`가 채운다. 지속형에서 캡처 대상이 바뀌면 aggregator가 다시 계산한다 → [aggregator](aggregator.md). SetByCaller 값은 적용 전에 Spec에 넣고(`SetSetByCallerMagnitude`), 이미 걸린 GE는 ASC `UpdateActiveGameplayEffectSetByCallerMagnitude(s)`로 바꾸면 다시 계산한다.
 
 ### 연산 (`GameplayModifierOperation` 6종)
 
@@ -224,7 +225,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | GE 스택 수 2 이상 | 상한·스택 수만큼 modifier 세기·만료 정책 |
 | Gameplay Cue | GE 적용/해제 시 연출 트리거 |
 | ScalableFloat 커브 | Magnitude를 Level 커브로 (현재 고정 float) |
-| Magnitude 확장 | `SetByCaller` · `CustomCalculationClass` |
+| Magnitude 확장 | `CustomCalculationClass` |
 | Execution 부가 | Transient 집계기 · `PassedInTags` · Conditional GE |
 | 부가 Component | Chance to Apply · Additional Effects |
 | 데이터 검증 | 잘못된 GE 조합을 에디터에서 알리는 체계(UE `IsDataValid`) |

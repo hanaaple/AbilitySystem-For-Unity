@@ -265,7 +265,27 @@ namespace Core.AbilitySystem.Abilities
             }
 
             AbilitySystemComponent abilitySystemComponent = gameObjectInfo.AbilitySystemComponent;
-            return abilitySystemComponent.MakeOutgoingSpec(effect, MakeEffectContext(handle, gameObjectInfo), level);
+            GameplayEffectSpec spec = abilitySystemComponent.MakeOutgoingSpec(effect, MakeEffectContext(handle, gameObjectInfo), level);
+            if (spec != null)
+            {
+                ApplyAbilityTagsToGameplayEffectSpec(spec, abilitySystemComponent.FindAbilitySpecFromHandle(handle));
+            }
+
+            return spec;
+        }
+
+        /// <summary>이 어빌리티의 Asset Tags를 Spec의 Source 태그에 더하고, 어빌리티 Spec의 SetByCaller 값을 Spec에 합친다. 프로젝트마다 오버라이드해 더 넣을 수 있다.</summary>
+        /// <param name="abilitySpec">이 어빌리티의 Spec. 없으면 태그만 더한다.</param>
+        /// <remarks>UE: UGameplayAbility::ApplyAbilityTagsToGameplayEffectSpec</remarks>
+        public virtual void ApplyAbilityTagsToGameplayEffectSpec(GameplayEffectSpec spec, GameplayAbilitySpec abilitySpec)
+        {
+            GameplayTagContainer capturedSourceTags = spec.CapturedSourceTags.GetSpecTags();
+            capturedSourceTags.AppendTags(AssetTags);
+
+            if (abilitySpec != null)
+            {
+                spec.MergeSetByCallerMagnitudes(abilitySpec.SetByCallerTagMagnitudes);
+            }
         }
 
         /// <summary>
