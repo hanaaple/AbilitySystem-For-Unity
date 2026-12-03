@@ -1,19 +1,18 @@
 # unity-test-harness — Unity에서 테스트 돌리는 절차
 
-**이 프로젝트에서 셀프체크·NUnit·Play 테스트를 돌리고 에디터 GUI를 실제 화면으로 확인하는 방법.** 원칙은 [../core/test-harness.md](../core/test-harness.md). 상위: [HARNESS.md](HARNESS.md).
+**이 프로젝트에서 셀프체크·NUnit·Play 테스트를 돌리고 에디터 GUI를 실제 화면으로 확인하는 Unity 쪽 수단과 제약.** 무엇을 언제 테스트하고 어떻게 판정·보고하는지(테스트 원칙 포함)는 [../core/qa-harness.md](../core/qa-harness.md). 상위: [HARNESS.md](HARNESS.md).
 Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tools.md) '컴파일 확인'. Unity MCP 연결은 → 같은 문서 'Unity MCP'.
 
 ---
 
-- **Play가 걸린 테스트(Play 확인·PlayMode 테스트)는 입력을 쓰지 않는 테스트여도 시작할 때 아래 '격리'를 모두 적용한다** — 유저의 입력·포커스가 테스트에 닿지 않게 한다. 격리 밖에서 유저가 건드려도 문제가 없으면 그대로 둔다.
-- **매 작업마다 돌리지 않는다** — TODO-BOARD의 '모아 둔 Play 확인' 단계에 모아 두고 한꺼번에 한다.
+- **Play가 걸린 테스트(Play 확인·PlayMode 테스트)는 입력을 쓰지 않는 테스트여도 시작할 때 아래 '격리'를 모두 적용한다** — 유저의 입력·포커스가 테스트에 닿지 않게 한다.
 
 ---
 
 ## 셀프체크·PlayMode 테스트
 
 - **셀프체크(에디터):** `EditorApplication.ExecuteMenuItem("Tools/Ability System/Run … Self-Check")` + `Application.logMessageReceived`로 결과 줄(`passed N / failed N`)을 모은다. 새 파일을 만든 뒤엔 `AssetDatabase.Refresh()` 먼저. GA 셀프체크는 `Assets/_Test` 폴더에 임시 에셋을 만든다 — 폴더가 없으면 만들고 돌린다.
-  - GA 셀프체크는 `AssetDatabase.SaveAssets()`를 불러 **메모리에서 수정된(dirty) 다른 에셋까지 디스크에 저장한다**(인스펙터에서 바꿔 둔 테스트 GE 값이 이렇게 저장된 적이 있다). 돌린 뒤 `git status`로 에셋 변경을 보고, 테스트가 만들지 않은 변경이 있으면 되돌리지 말고 유저에게 알린다.
+  - GA 셀프체크는 `AssetDatabase.SaveAssets()`를 불러 **메모리에서 수정된(dirty) 다른 에셋까지 디스크에 저장한다**(인스펙터에서 바꿔 둔 테스트 GE 값이 이렇게 저장된 적이 있다). 돌린 뒤 `git status`로 에셋 변경을 본다(처리 → qa-harness 4단계 '실행 영향 점검').
 - **PlayMode 테스트:** `Assets/Scripts/Test/*PlayModeTest.cs` 컴포넌트를 저장하지 않는 씬에 붙이고 Play → 결과 줄 `[… Self-Check] passed N / failed N`(Editor.log). Aggregator PlayMode는 ASC를 같은 오브젝트에 붙이고 `Assets/_Test/` GE 5개(`GE_DefaultAttributes_PlayModeTest`·`GE_HealthBoost`·`GE_InstantHeal`·`GE_SpeedFromHealth_*`)를 직렬화 필드에 배선한다 — `Setup PlayMode Test` 메뉴는 열린 씬을 저장하므로 쓰지 않는다.
   - 열린 씬에 저장 안 된 변경이 있으면 씬을 바꾸지 않고 임시 씬을 **추가(Additive)**로 열어 거기에 붙인다. Play를 끈 뒤 임시 씬은 저장하지 않고 닫는다.
   - Play 중에 붙일 때는 `SceneManager.CreateScene`으로 런타임 임시 씬을 만들고 `SceneManager.MoveGameObjectToScene`으로 옮겨 붙여도 된다 — Play를 끄면 함께 사라지고 저장되지 않는다. 직렬화 필드 배선은 같은 명령에서 `SerializedObject`로 한다(`Start` 전).
@@ -42,7 +41,7 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
 
 ## 에디터 GUI 확인 — 실제 화면
 
-**인스펙터·드로어·에디터 창을 만들거나 고치면 실제로 그려진 화면을 보고 확인한다**(원칙 → [../core/test-harness.md](../core/test-harness.md) 1). Play는 필요 없다.
+**인스펙터·드로어·에디터 창을 만들거나 고치면 실제로 그려진 화면을 보고 확인한다**(원칙 → [../core/qa-harness.md](../core/qa-harness.md) 3단계). Play는 필요 없다.
 
 - **방법(전용 캡처 창):** 메뉴 항목을 단 **임시 에디터 스크립트**에 `EditorWindow`를 하나 두고 —
   1. `OnGUI`에서 대상을 그린다. 에셋·컴포넌트 인스펙터는 `Editor.CreateEditor(대상).OnInspectorGUI()`, 드로어 하나만이면 `EditorGUI.PropertyField`.
@@ -56,7 +55,7 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
   - 내부 `GUIView.GrabPixels`(창의 `m_Parent`) — 빈 배경만 나온다.
   - Win32 `PrintWindow`(Unity 창만 읽음) — Unity 전체 화면은 찍히지만 최소화되면 못 찍고, 위처럼 인스펙터가 비어 있다.
   - `InternalEditorUtility.ReadScreenPixel` — 모니터 화면을 그대로 읽어 Unity를 가린 유저의 다른 창이 찍힌다(찍힌 파일은 바로 지움).
-- **못 보는 것:** 클릭해야 뜨는 팝업(태그 피커·드롭다운 등)의 내용은 이 방법으로 확인하지 않았다 — 필요하면 방법을 먼저 찾고, 못 찾으면 유저 확인으로 남긴다.
+- **못 보는 것:** 클릭해야 뜨는 팝업(태그 피커·드롭다운 등)의 내용은 이 방법으로 확인하지 않았다.
 - **끝나면:** 캡처 창을 닫고, 임시 스크립트·에셋은 디스크에서 지운 뒤 `AssetDatabase.Refresh()`(MCP에선 `DeleteAsset`이 거부됨 → [dev-tools.md](../../dev/dev-tools.md) 'MCP에서 막히거나 조용히 틀리는 것').
 
 ---
@@ -64,4 +63,9 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
 ### `Unity_RunCommand` 제약
 
 - `System.Reflection` 사용(using·정규화 이름 모두)을 막는다.
+- `internal` 타입은 이름으로 쓸 수 없다(CS0122). 공개 기반 타입으로 찾아(`Resources.FindObjectsOfTypeAll<EditorWindow>()` 뒤 `GetType().FullName`으로 가림) 필드는 `SerializedObject`로 읽고 쓴다. 새 인스턴스는 `ScriptableObject.CreateInstance(찾은 인스턴스.GetType())`.
+- 도메인 다시 로드를 사이에 둔 확인: 한 명령에서 `EditorUtility.RequestScriptReload()`를 부르고, 이어 볼 인스턴스 ID는 `SessionState`에 남겨 다음 명령에서 읽는다(명령의 static 상태는 사라진다). 다시 로드가 실제로 일어났는지는 Editor.log의 `Reloading assemblies due to reload request`로 확인한다.
+- 명령 전체를 자기 Undo 그룹(이름 = 명령 제목)으로 감싼다 — 명령 안에서 `Undo.GetCurrentGroupName()`으로 "맨 위가 내 기록인지" 가릴 수 없다. 검사가 남긴 기록만 되돌리려면 `Undo.IncrementCurrentGroup()` → `GetCurrentGroup()`으로 그룹 번호를 잡고 `Undo.RevertAllDownToGroup(번호)`로 그 뒤 기록만 되돌린다(`PerformUndo`는 맨 위 그룹을 되돌린다). 이 방식은 `Undo.undoRedoPerformed`를 부르지 않는다.
+- `EditorApplication.delayCall`에 건 작업은 Unity가 백그라운드면 실행되지 않는다 — 명령 밖 실행이 필요하면 다른 방법을 찾는다.
+- GC 할당 측정: `GC.GetAllocatedBytesForCurrentThread()`는 0만 돌려준다. `GC.GetTotalMemory(false)` 차이로 잰다.
 - Cinemachine 타입을 못 쓴다(`using Cinemachine`을 `Unity.Cinemachine`으로 바꾸고 참조도 없음). 읽기는 `SerializedObject`로, 만들기는 메뉴 항목을 단 임시 에디터 스크립트를 `ExecuteMenuItem`으로 부른 뒤 지운다.

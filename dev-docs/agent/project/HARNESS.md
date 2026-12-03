@@ -41,7 +41,7 @@
 
 | 대상 | 내용 |
 |---|---|
-| `unity-test-harness.md` | Unity에서 테스트 돌리는 절차 — 셀프체크·NUnit·Play 테스트(Unity MCP), 격리, 에디터 GUI 화면 확인, RunCommand 제약. 원칙은 [../core/test-harness.md](../core/test-harness.md). |
+| `unity-test-harness.md` | Unity에서 테스트 돌리는 절차 — 셀프체크·NUnit·Play 테스트(Unity MCP), 격리, 에디터 GUI 화면 확인, RunCommand 제약. QA·테스트 원칙은 [../core/qa-harness.md](../core/qa-harness.md). |
 | `code-guide/` | 코드 작성 규약(설계·연쇄 호출·주석) + 하위 실전 가이드 → [code-guide/HARNESS.md](code-guide/HARNESS.md) |
 | `feature/` | feature 규약 파일(공개: 그룹·feature 전용 하네스) → [feature/HARNESS.md](feature/HARNESS.md) |
 | `private/` | 비공개(submodule) — 작업 보드·feature 내용 문서와 그 규약 → [private/HARNESS.md](private/HARNESS.md). 새 환경에서는 `git clone --recurse-submodules`, 이미 받았으면 `git submodule update --init`. 비공개 저장소 접근 권한이 없으면 `private/`만 비어 있다. |

@@ -13,6 +13,7 @@
 
 이 프로젝트에는 CLI 빌드·테스트가 없다. Unity 없이는 코드 정합성(참조·시그니처·구조)과 컴파일 에러까지 확인한다 — 방법: `dev-docs/dev/dev-tools.md` '컴파일 확인'.
 Unity MCP가 연결돼 있으면 게임 동작 변경은 유저에게 확인을 넘기지 말고 에이전트가 Play에서 직접 테스트한다 — 방법·규약: `dev-docs/agent/project/unity-test-harness.md`.
+feature·TODO 항목을 완료할 때(완료 보고 전) 자동화 QA 파이프라인을 돌린다. 그 사이 작업은 컴파일 확인만 — `dev-docs/agent/core/qa-harness.md`.
 
 ## 개발 방향
 
