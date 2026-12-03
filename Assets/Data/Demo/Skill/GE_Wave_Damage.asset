@@ -17,7 +17,8 @@ MonoBehaviour:
     95~105%)."
   type: 0
   duration: 0
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   stackingType: 0
   stackDurationRefreshPolicy: 0

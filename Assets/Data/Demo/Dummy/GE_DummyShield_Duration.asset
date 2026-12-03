@@ -17,7 +17,8 @@ MonoBehaviour:
     \uAC78\uB824 \uC788\uB2E4."
   type: 1
   duration: 0
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   modifiers: []
   executions: []

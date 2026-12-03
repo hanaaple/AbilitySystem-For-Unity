@@ -110,7 +110,7 @@ namespace Test
 
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
-            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", magnitude);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(magnitude));
 
             object modifierBoxed = default(GameplayModifier);
             SetPrivateField(modifierBoxed, "_attribute", new GameplayAttribute(attribute));

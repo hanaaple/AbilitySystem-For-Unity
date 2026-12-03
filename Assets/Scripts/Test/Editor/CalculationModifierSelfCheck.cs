@@ -88,16 +88,16 @@ namespace Test.Editor
             CallDrawer("AddScopedModifier", calculationModifiers, defs);
             SerializedProperty added = calculationModifiers.GetArrayElementAtIndex(0);
             check("B-1 첫 Calculation Modifier: 대상 = 첫 후보(health Target Snapshot)", ((GameplayEffectAttributeCaptureDefinition)added.FindPropertyRelative("_capturedAttribute").boxedValue).Equals(defs[0]));
-            check("B-2 기본값: Add (Base), Scalable Float 0, AttributeBased coefficient 1", added.FindPropertyRelative("_modifierOp").enumValueIndex == (int)GameplayModifierOperation.AddBase && added.FindPropertyRelative("_modifierMagnitude._magnitudeCalculationType").enumValueIndex == (int)MagnitudeCalculationType.ScalableFloat && Approx(added.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude").floatValue, 0f) && Approx(added.FindPropertyRelative("_modifierMagnitude._attributeBasedMagnitude._coefficient").floatValue, 1f));
+            check("B-2 기본값: Add (Base), Scalable Float 0, AttributeBased coefficient 1", added.FindPropertyRelative("_modifierOp").enumValueIndex == (int)GameplayModifierOperation.AddBase && added.FindPropertyRelative("_modifierMagnitude._magnitudeCalculationType").enumValueIndex == (int)MagnitudeCalculationType.ScalableFloat && Approx(added.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude._value").floatValue, 0f) && Approx(added.FindPropertyRelative("_modifierMagnitude._attributeBasedMagnitude._coefficient._value").floatValue, 1f));
             check("B-3 새 칸은 칸·Magnitude·AttributeBased 묶음이 펼쳐진 채", added.isExpanded && added.FindPropertyRelative("_modifierMagnitude").isExpanded && added.FindPropertyRelative("_modifierMagnitude._attributeBasedMagnitude").isExpanded);
 
             // 앞 칸을 바꿔 둔 뒤 하나 더 — 삽입이 앞 칸을 복사해도 새 칸은 빈 값이어야 한다
             added.FindPropertyRelative("_modifierOp").enumValueIndex = (int)GameplayModifierOperation.MultiplyAdditive;
-            added.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude").floatValue = 25f;
+            added.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude._value").floatValue = 25f;
             added.FindPropertyRelative("_sourceTags._requireTags._gameplayTags").arraySize = 1;
             CallDrawer("AddScopedModifier", calculationModifiers, defs);
             SerializedProperty second = calculationModifiers.GetArrayElementAtIndex(1);
-            check("B-4 두 번째 칸은 앞 칸 값을 물려받지 않는다(Add (Base)·0·태그 없음)", second.FindPropertyRelative("_modifierOp").enumValueIndex == (int)GameplayModifierOperation.AddBase && Approx(second.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude").floatValue, 0f) && second.FindPropertyRelative("_sourceTags._requireTags._gameplayTags").arraySize == 0);
+            check("B-4 두 번째 칸은 앞 칸 값을 물려받지 않는다(Add (Base)·0·태그 없음)", second.FindPropertyRelative("_modifierOp").enumValueIndex == (int)GameplayModifierOperation.AddBase && Approx(second.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude._value").floatValue, 0f) && second.FindPropertyRelative("_sourceTags._requireTags._gameplayTags").arraySize == 0);
             added.FindPropertyRelative("_sourceTags._requireTags._gameplayTags").arraySize = 0;
 
             CallDrawer("AddScopedModifier", calculationModifiers, Array.Empty<GameplayEffectAttributeCaptureDefinition>());
@@ -108,7 +108,7 @@ namespace Test.Editor
 
             // 두 번째 칸은 stamina(Source)를 대상으로 바꿔 둔다 — D에서 저장·다시 읽기로 본다
             second.FindPropertyRelative("_capturedAttribute").boxedValue = defs[1];
-            second.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude").floatValue = 7f;
+            second.FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude._value").floatValue = 7f;
 
             // Execution 추가: 삽입이 앞 Execution(Calculation Modifier 2개)을 복사해도 새 Execution은 비어야 한다
             int executionCount = executions.arraySize;
@@ -171,7 +171,7 @@ namespace Test.Editor
 
             var so = new SerializedObject(ge);
             SerializedProperty reloaded = so.FindProperty("_executions").GetArrayElementAtIndex(0).FindPropertyRelative("_calculationModifiers");
-            check("D-4 magnitude 값 유지(25, 7)", Approx(reloaded.GetArrayElementAtIndex(0).FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude").floatValue, 25f) && Approx(reloaded.GetArrayElementAtIndex(1).FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude").floatValue, 7f));
+            check("D-4 magnitude 값 유지(25, 7)", Approx(reloaded.GetArrayElementAtIndex(0).FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude._value").floatValue, 25f) && Approx(reloaded.GetArrayElementAtIndex(1).FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude._value").floatValue, 7f));
         }
 
         // ── E. 런타임 적용 ──

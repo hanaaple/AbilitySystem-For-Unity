@@ -186,12 +186,12 @@ namespace Test
             var ge = ScriptableObject.CreateInstance<GameplayEffectAsset>();
             SetPrivateField(ge, "_type", type);
             SetPrivateField(ge, "_duration", duration);
-            SetPrivateField(ge, "_period", period);
+            SetPrivateField(ge, "_period", new ScalableFloat(period));
             SetPrivateField(ge, "_executePeriodicEffectOnApplication", false);
 
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
-            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", magnitude);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(magnitude));
 
             object modifierBoxed = default(GameplayModifier);
             SetPrivateField(modifierBoxed, "_attribute", new GameplayAttribute(CharacterAttributeSet.HealthAttribute));

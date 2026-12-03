@@ -17,7 +17,8 @@ MonoBehaviour:
     \uC54A\uC544 \uCCB4\uB825\uC774 \uBC14\uB00C\uBA74 \uB2E4\uC2DC \uACC4\uC0B0\uB41C\uB2E4."
   type: 1
   duration: 0
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   stackingType: 0
   stackDurationRefreshPolicy: 0
@@ -30,7 +31,8 @@ MonoBehaviour:
     operation: 0
     modifierMagnitude:
       magnitudeCalculationType: 1
-      scalableFloatMagnitude: 0
+      _scalableFloatMagnitude:
+        _value: 0
       attributeBasedMagnitude:
         backingAttribute:
           captureSource: 0
@@ -40,9 +42,12 @@ MonoBehaviour:
             fieldName: Health
           snapshot: 0
         captureValueType: 0
-        coefficient: 0.5
-        preMultiplyAdditive: 0
-        postMultiplyAdditive: 0
+        _coefficient:
+          _value: 0.5
+        _preMultiplyAdditive:
+          _value: 0
+        _postMultiplyAdditive:
+          _value: 0
     sourceTags:
       _requireTags:
         _gameplayTags: []

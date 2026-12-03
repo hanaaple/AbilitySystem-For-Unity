@@ -47,7 +47,7 @@ namespace Core.AbilitySystem.Effect.Editor
         // Modifier와 Calculation Modifier가 같은 이름으로 가진 필드. Magnitude·태그 조건은 각자의 전용 드로어가 그린다.
         private const string ModifierMagnitudePropertyName = "_modifierMagnitude";
         private const string AttributeBasedMagnitudePropertyName = "_modifierMagnitude._attributeBasedMagnitude";
-        private const string CoefficientPropertyName = "_modifierMagnitude._attributeBasedMagnitude._coefficient";
+        private const string CoefficientPropertyName = "_modifierMagnitude._attributeBasedMagnitude._coefficient._value";
         private const string SourceTagsPropertyName = "_sourceTags";
         private const string TargetTagsPropertyName = "_targetTags";
 
@@ -725,7 +725,7 @@ namespace Core.AbilitySystem.Effect.Editor
         }
 
         // 새 요소(GE Modifier·Calculation Modifier)는 바로 편집할 수 있게 Magnitude·AttributeBased 묶음을 펼친다(isExpanded 기본값은 false).
-        // AttributeBased coefficient 기본값 1: AttributeBasedMagnitude의 `coefficient = 1f` 필드 이니셜라이저는
+        // AttributeBased coefficient 기본값 1: AttributeBasedMagnitude의 `_coefficient = new(1f)` 필드 이니셜라이저는
         // C# new 경로에서만 돌고, 직렬화 경로(arraySize++·boxedValue)에선 실행되지 않아 float 기본값 0이 된다.
         // 0이면 (value+Pre)*coef+Post 식이 통째로 0이 되므로 여기서 명시적으로 1을 넣는다.
         private static void ExpandMagnitudeAndSetDefaultCoefficient(SerializedProperty element)

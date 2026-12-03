@@ -17,7 +17,8 @@ MonoBehaviour:
     \uC2DC\uC791\uD560 \uB54C \uAC74\uB2E4."
   type: 1
   duration: 0
-  period: 1
+  _period:
+    _value: 1
   executePeriodicEffectOnApplication: 0
   stackingType: 0
   stackDurationRefreshPolicy: 0
@@ -30,7 +31,8 @@ MonoBehaviour:
     operation: 0
     modifierMagnitude:
       magnitudeCalculationType: 0
-      scalableFloatMagnitude: 5
+      _scalableFloatMagnitude:
+        _value: 5
       attributeBasedMagnitude:
         backingAttribute:
           captureSource: 0
@@ -39,9 +41,12 @@ MonoBehaviour:
             fieldName: 
           snapshot: 0
         captureValueType: 0
-        coefficient: 0
-        preMultiplyAdditive: 0
-        postMultiplyAdditive: 0
+        _coefficient:
+          _value: 0
+        _preMultiplyAdditive:
+          _value: 0
+        _postMultiplyAdditive:
+          _value: 0
     sourceTags:
       _requireTags:
         _gameplayTags: []

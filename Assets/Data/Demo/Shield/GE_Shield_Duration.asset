@@ -18,7 +18,8 @@ MonoBehaviour:
     \uCC3E\uB3C4\uB85D Asset Tag Status.Buff.Shielded."
   type: 2
   duration: 10
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   stackingType: 0
   stackDurationRefreshPolicy: 0

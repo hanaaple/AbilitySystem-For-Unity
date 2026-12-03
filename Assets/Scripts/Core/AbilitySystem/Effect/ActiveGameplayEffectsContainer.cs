@@ -230,8 +230,18 @@ namespace Core.AbilitySystem.Effect
                 return;
             }
 
+            bool wasPeriodic = effect.Spec.Period > 0f;
+            bool modsWereApplied = AreModsApplied(effect);
             effect.Spec.SetLevel(newLevel);
             effect.Spec.CalculateModifierMagnitudes();
+
+            // 주기는 레벨로 정해져, 새 레벨이 주기 GE 여부를 뒤집을 수 있다
+            if (wasPeriodic != (effect.Spec.Period > 0f))
+            {
+                ApplyPeriodicFlip(effect, effect.Spec, modsWereApplied);
+                return;
+            }
+
             UpdateAllAggregatorModMagnitudes(effect);
         }
 
@@ -353,7 +363,7 @@ namespace Core.AbilitySystem.Effect
             _owner.NotifyGameplayEffectAppliedToSelf(appliedSpec.Context.GetInstigator(), appliedSpec, handle);
 
             // UE는 이 실행을 다음 틱으로 미뤄 부여 태그·OnApplied·적용 알림이 먼저다. 바로 실행하는 우리도 그 뒤에 둬 같은 상태·순서를 보게 한다.
-            if (def.Period > 0f && def.ExecutePeriodicEffectOnApplication)
+            if (appliedSpec.Period > 0f && def.ExecutePeriodicEffectOnApplication)
             {
                 InternalExecutePeriodicGameplayEffect(active);
             }
@@ -436,10 +446,11 @@ namespace Core.AbilitySystem.Effect
 
                 // 다음 실행 시각을 절대값으로 예약하고 그 시각을 넘으면 실행한다 — 경과를 쌓지 않아 경계가 오차에 흔들리지 않는다.
                 // 한 Tick에 여러 주기가 지났으면 밀린 만큼 실행한다.
-                if (def.Period > 0f && worldTime > active.NextPeriodWorldTime)
+                float period = active.Spec.Period;
+                if (period > 0f && worldTime > active.NextPeriodWorldTime)
                 {
-                    int callCount = (int)((worldTime - active.NextPeriodWorldTime) / def.Period) + 1;
-                    active.NextPeriodWorldTime += callCount * (double)def.Period;
+                    int callCount = (int)((worldTime - active.NextPeriodWorldTime) / period) + 1;
+                    active.NextPeriodWorldTime += callCount * (double)period;
                     for (int i = 0; i < callCount && _activeGameplayEffects.ContainsKey(active.Handle); i++)
                     {
                         InternalExecutePeriodicGameplayEffect(active);
@@ -502,7 +513,7 @@ namespace Core.AbilitySystem.Effect
             GameplayEffectAsset def = spec.Definition;
 
             // 꺼진 GE·주기 GE는 aggregator에 mod가 없어 magnitude만 갱신한다
-            bool mustUpdateAttributeAggregators = !activeEffect.IsInhibited && def.Period <= 0f;
+            bool mustUpdateAttributeAggregators = !activeEffect.IsInhibited && spec.Period <= 0f;
 
             HashSet<GameplayAttributeHandle> attributesToUpdate = new HashSet<GameplayAttributeHandle>();
 
@@ -634,10 +645,10 @@ namespace Core.AbilitySystem.Effect
                 RestartActiveGameplayEffectDuration(stackable);
             }
 
-            bool resetPeriod = def.StackPeriodResetPolicy == GameplayEffectStackingPeriodPolicy.ResetOnSuccessfulApplication && def.Period > 0f;
+            bool resetPeriod = def.StackPeriodResetPolicy == GameplayEffectStackingPeriodPolicy.ResetOnSuccessfulApplication && stackable.Spec.Period > 0f;
             if (resetPeriod)
             {
-                stackable.NextPeriodWorldTime = GetWorldTime() + def.Period;
+                stackable.NextPeriodWorldTime = GetWorldTime() + stackable.Spec.Period;
             }
 
             ActiveGameplayEffectHandle handle = stackable.Handle;
@@ -660,20 +671,53 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: FActiveGameplayEffectsContainer::ApplyGameplayEffectSpec의 스택 분기(ExistingStackableGE->Spec = Spec)</remarks>
         private void ReplaceStackedSpec(ActiveGameplayEffect stackable, GameplayEffectSpec appliedSpec)
         {
-            // AddActiveGameplayEffectGrantedTagsAndModifiers가 mod·연결을 건 상태인지 — 여기서 바꾸는 범위와 맞춘다
-            bool modsApplied = !stackable.IsInhibited && stackable.Spec.Definition.Period <= 0f;
-            if (modsApplied)
-            {
-                stackable.Spec.CapturedRelevantAttributes.UnregisterLinkedAggregatorCallbacks(stackable.Handle);
-            }
-
+            GameplayEffectSpec oldSpec = stackable.Spec;
+            bool modsWereApplied = AreModsApplied(stackable);
             stackable.Spec = appliedSpec;
 
-            if (modsApplied)
+            // 주기는 레벨로 정해져, 레벨이 다른 적용이 주기 GE 여부를 뒤집을 수 있다
+            if ((oldSpec.Period > 0f) != (appliedSpec.Period > 0f))
             {
+                ApplyPeriodicFlip(stackable, oldSpec, modsWereApplied);
+                return;
+            }
+
+            if (modsWereApplied)
+            {
+                oldSpec.CapturedRelevantAttributes.UnregisterLinkedAggregatorCallbacks(stackable.Handle);
                 appliedSpec.CapturedRelevantAttributes.RegisterLinkedAggregatorCallbacks(stackable.Handle);
                 UpdateAllAggregatorModMagnitudes(stackable);
             }
+        }
+
+        /// <summary>
+        /// 주기 GE 여부가 뒤집힌 활성 GE의 mod·캡처 연결을 새 상태에 맞춰 넣거나 뺀다. 주기 시계는 지금부터 다시 센다.
+        /// 부여 태그는 주기와 무관하게 걸려 있으므로 건드리지 않는다 — 뺐다 넣으면 태그 이벤트가 헛돌아 태그 조건 GE·어빌리티가 반응한다.
+        /// </summary>
+        /// <param name="oldSpec">뒤집히기 전에 mod·연결을 걸었던 Spec. 같은 Spec의 레벨만 바뀌었으면 현재 Spec.</param>
+        /// <param name="modsWereApplied">뒤집히기 전 <see cref="AreModsApplied"/>.</param>
+        private void ApplyPeriodicFlip(ActiveGameplayEffect active, GameplayEffectSpec oldSpec, bool modsWereApplied)
+        {
+            ActiveGameplayEffectHandle handle = active.Handle;
+            if (modsWereApplied)
+            {
+                RemoveSpecMods(handle, oldSpec);
+                oldSpec.CapturedRelevantAttributes.UnregisterLinkedAggregatorCallbacks(handle);
+            }
+            else if (AreModsApplied(active))
+            {
+                AddSpecMods(handle, active.Spec);
+                active.Spec.CapturedRelevantAttributes.RegisterLinkedAggregatorCallbacks(handle);
+            }
+
+            // 주기 아님으로 걸려 있던 동안의 시간을 밀린 실행으로 치지 않는다
+            active.NextPeriodWorldTime = GetWorldTime() + active.Spec.Period;
+        }
+
+        /// <summary>mod·캡처 연결이 aggregator에 걸려 있는지 — <see cref="AddActiveGameplayEffectGrantedTagsAndModifiers"/>가 거는 조건과 같다.</summary>
+        private static bool AreModsApplied(ActiveGameplayEffect active)
+        {
+            return !active.IsInhibited && active.Spec.Period <= 0f;
         }
 
         /// <summary>지속 시간을 지금부터 다시 센다.</summary>
@@ -706,7 +750,7 @@ namespace Core.AbilitySystem.Effect
             GameplayEffectSpec spec = active.Spec;
             GameplayEffectAsset def = spec.Definition;
 
-            if (def.Period <= 0f)
+            if (spec.Period <= 0f)
             {
                 AddSpecMods(handle, spec);
 
@@ -725,7 +769,7 @@ namespace Core.AbilitySystem.Effect
             GameplayEffectSpec spec = active.Spec;
             GameplayEffectAsset def = spec.Definition;
 
-            if (def.Period <= 0f)
+            if (spec.Period <= 0f)
             {
                 RemoveSpecMods(handle, spec);
 
@@ -910,8 +954,9 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: FActiveGameplayEffectsContainer::UpdateAllAggregatorModMagnitudes</remarks>
         private void UpdateAllAggregatorModMagnitudes(ActiveGameplayEffect activeEffect)
         {
-            GameplayEffectAsset def = activeEffect.Spec.Definition;
-            if (def.Period > 0f || activeEffect.IsInhibited)
+            GameplayEffectSpec spec = activeEffect.Spec;
+            GameplayEffectAsset def = spec.Definition;
+            if (spec.Period > 0f || activeEffect.IsInhibited)
             {
                 return;
             }

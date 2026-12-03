@@ -17,7 +17,8 @@ MonoBehaviour:
     \uCF20\uB2E4."
   type: 2
   duration: 1.2
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   modifiers: []
   executions: []

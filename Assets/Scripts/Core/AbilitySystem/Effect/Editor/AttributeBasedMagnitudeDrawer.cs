@@ -1,3 +1,4 @@
+using Core.AbilitySystem.Editor;
 using UnityEditor;
 using UnityEngine;
 
@@ -97,7 +98,7 @@ namespace Core.AbilitySystem.Effect.Editor
 
             string sourceLabel = captureSource.enumDisplayNames[captureSource.enumValueIndex];
             string fieldLabel = string.IsNullOrEmpty(fieldName.stringValue) ? "(Attribute 미지정)" : fieldName.stringValue;
-            return $"{sourceLabel} {fieldLabel} × {coefficient.floatValue:0.###}";
+            return $"{sourceLabel} {fieldLabel} × {ScalableFloatDrawer.GetSummary(coefficient)}";
         }
     }
 }

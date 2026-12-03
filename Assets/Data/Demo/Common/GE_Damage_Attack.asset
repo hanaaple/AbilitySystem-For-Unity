@@ -19,7 +19,8 @@ MonoBehaviour:
     \uCCB4\uB825\uC744 \uAE4E\uB294\uB2E4."
   type: 0
   duration: 0
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   modifiers: []
   executions:

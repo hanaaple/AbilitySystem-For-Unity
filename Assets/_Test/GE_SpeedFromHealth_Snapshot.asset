@@ -17,7 +17,8 @@ MonoBehaviour:
     Infinite GE. \uC774\uD6C4 \uCCB4\uB825\uC774 \uBC14\uB00C\uC5B4\uB3C4 \uADF8\uB300\uB85C\uB2E4."
   type: 1
   duration: 0
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   stackingType: 0
   stackDurationRefreshPolicy: 0
@@ -30,7 +31,8 @@ MonoBehaviour:
     operation: 0
     modifierMagnitude:
       magnitudeCalculationType: 1
-      scalableFloatMagnitude: 0
+      _scalableFloatMagnitude:
+        _value: 0
       attributeBasedMagnitude:
         backingAttribute:
           captureSource: 0
@@ -40,9 +42,12 @@ MonoBehaviour:
             fieldName: Health
           snapshot: 1
         captureValueType: 0
-        coefficient: 0.5
-        preMultiplyAdditive: 0
-        postMultiplyAdditive: 0
+        _coefficient:
+          _value: 0.5
+        _preMultiplyAdditive:
+          _value: 0
+        _postMultiplyAdditive:
+          _value: 0
     sourceTags:
       _requireTags:
         _gameplayTags: []

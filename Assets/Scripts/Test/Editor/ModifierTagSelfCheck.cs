@@ -557,7 +557,7 @@ namespace Test.Editor
         private static GameplayEffectAsset MakePeriodicEffect(GameplayEffectType type, GameplayModifier modifier)
         {
             GameplayEffectAsset ge = MakePersistentEffect(type, modifier);
-            SetPrivateField(ge, "_period", 1f);
+            SetPrivateField(ge, "_period", new ScalableFloat(1f));
             SetPrivateField(ge, "_executePeriodicEffectOnApplication", true);
             return ge;
         }
@@ -640,7 +640,7 @@ namespace Test.Editor
             SetPrivateField(boxed, "_operation", op);
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
-            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", magnitude);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(magnitude));
             SetPrivateField(boxed, "_modifierMagnitude", (GameplayEffectModifierMagnitude)magnitudeBoxed);
             SetPrivateField(boxed, "_sourceTags", sourceTags);
             SetPrivateField(boxed, "_targetTags", targetTags);
@@ -652,7 +652,7 @@ namespace Test.Editor
             AttributeBasedMagnitude attributeBased = new AttributeBasedMagnitude();
             SetPrivateField(attributeBased, "_backingAttribute", captureDef);
             SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
-            SetPrivateField(attributeBased, "_coefficient", coefficient);
+            SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(coefficient));
 
             object boxed = default(GameplayModifier);
             SetPrivateField(boxed, "_attribute", new GameplayAttribute(target));
