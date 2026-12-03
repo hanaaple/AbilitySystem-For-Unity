@@ -17,7 +17,8 @@ MonoBehaviour:
     \uADF8\uB9B0\uB2E4)."
   type: 2
   duration: 4
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   stackingType: 0
   stackDurationRefreshPolicy: 0

@@ -31,20 +31,20 @@ namespace Core.AbilitySystem.Effect
         [SerializeField] [FormerlySerializedAs("captureValueType")] private AttributeCaptureValueType _captureValueType;
 
         // 기본값 1 — 식이 (value + Pre) * coefficient + Post라 0이면 캡처값이 통째로 사라진다.
-        [SerializeField] [FormerlySerializedAs("coefficient")] private float _coefficient = 1f;
-        [SerializeField] [FormerlySerializedAs("preMultiplyAdditive")] private float _preMultiplyAdditive;
-        [SerializeField] [FormerlySerializedAs("postMultiplyAdditive")] private float _postMultiplyAdditive;
+        [SerializeField] private ScalableFloat _coefficient = new(1f);
+        [SerializeField] private ScalableFloat _preMultiplyAdditive;
+        [SerializeField] private ScalableFloat _postMultiplyAdditive;
 
         /// <summary>캡처 대상 정의. <see cref="GameplayEffectSpec.SetupAttributeCaptureDefinitions"/>가 컨테이너에 등록하는 키.</summary>
         public GameplayEffectAttributeCaptureDefinition BackingAttribute => _backingAttribute;
 
         public AttributeCaptureValueType CaptureValueType => _captureValueType;
-        public float Coefficient => _coefficient;
-        public float PreMultiplyAdditive => _preMultiplyAdditive;
-        public float PostMultiplyAdditive => _postMultiplyAdditive;
+        public ScalableFloat Coefficient => _coefficient;
+        public ScalableFloat PreMultiplyAdditive => _preMultiplyAdditive;
+        public ScalableFloat PostMultiplyAdditive => _postMultiplyAdditive;
 
         /// <summary>
-        /// 캡처값에서 최종 magnitude를 계산한다: (capturedValue + PreMultiplyAdditive) * Coefficient + PostMultiplyAdditive. 캡처 이후에 호출해야 한다.
+        /// 캡처값에서 최종 magnitude를 계산한다: (capturedValue + PreMultiplyAdditive) * Coefficient + PostMultiplyAdditive. 세 계수는 spec 레벨의 값. 캡처 이후에 호출해야 한다.
         /// 조회 실패 시 캡처값 0으로 계산하되 경고를 남긴다 — 0이 조용히 흘러 결과가 틀리는 걸 막기 위함.
         /// </summary>
         /// <remarks>UE: FAttributeBasedFloat::CalculateMagnitude</remarks>
@@ -61,7 +61,12 @@ namespace Core.AbilitySystem.Effect
                 Debug.LogWarning($"[AttributeBased] 캡처값 조회 실패 — '{spec.Definition.name}'. 캡처값 0으로 계산한다(미등록·미캡처·무효 캡처).");
             }
 
-            return (capturedValue + _preMultiplyAdditive) * _coefficient + _postMultiplyAdditive;
+            float level = spec.Level;
+            string contextString = spec.Definition.name;
+            float coefficient = _coefficient.GetValueAtLevel(level, contextString);
+            float preMultiplyAdditive = _preMultiplyAdditive.GetValueAtLevel(level, contextString);
+            float postMultiplyAdditive = _postMultiplyAdditive.GetValueAtLevel(level, contextString);
+            return (capturedValue + preMultiplyAdditive) * coefficient + postMultiplyAdditive;
         }
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Core.AbilitySystem.Editor;
 using Core.AbilitySystem.Tag.Editor;
 using Core.Common.Editor;
 using UnityEditor;
@@ -142,7 +143,7 @@ namespace Core.AbilitySystem.Effect.Editor
                 case MagnitudeCalculationType.ScalableFloat:
                 {
                     SerializedProperty scalableFloat = property.FindPropertyRelative(ScalableFloatMagnitudeName);
-                    return $"{calcLabel}  {scalableFloat.floatValue:0.###}";
+                    return $"{calcLabel}  {ScalableFloatDrawer.GetSummary(scalableFloat)}";
                 }
 
                 case MagnitudeCalculationType.SetByCaller:

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Core.AbilitySystem.Editor;
 using Core.AbilitySystem.Effect;
 using Core.AbilitySystem.Tag;
 using UnityEditor;
@@ -141,7 +142,14 @@ namespace Core.AbilitySystem.Abilities.Editor
                     continue;
                 }
 
-                float magnitude = modifiersProperty.GetArrayElementAtIndex(i).FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude").floatValue;
+                SerializedProperty scalableFloat = modifiersProperty.GetArrayElementAtIndex(i).FindPropertyRelative("_modifierMagnitude._scalableFloatMagnitude");
+                if (ScalableFloatDrawer.HasCurve(scalableFloat))
+                {
+                    checks.Add(new Check(Verdict.Unknown, $"{name}: 커브 — 부호 확인 불가", "커브 테이블이 걸려 레벨마다 값이 달라 여기선 음수인지 알 수 없다. 음수여야 깎인다."));
+                    continue;
+                }
+
+                float magnitude = scalableFloat.FindPropertyRelative("_value").floatValue;
                 checks.Add(magnitude < 0f
                     ? new Check(Verdict.Pass, $"{name} {magnitude:0.##}", $"발동 전엔 현재값 + ({magnitude:0.##}) ≥ 0인지 보고, 커밋 때 Base에 더한다.")
                     : new Check(Verdict.Fail, $"{name} {magnitude:+0.##;-0.##;0} — 음수가 아님", "AddBase 수치가 0 이상이면 자원을 깎지 않는다(양수면 오히려 늘어난다). 코스트 확인도 늘 통과한다."));

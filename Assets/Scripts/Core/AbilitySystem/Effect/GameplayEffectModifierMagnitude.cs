@@ -13,9 +13,8 @@ namespace Core.AbilitySystem.Effect
     {
         [SerializeField] [FormerlySerializedAs("magnitudeCalculationType")] private MagnitudeCalculationType _magnitudeCalculationType;
 
-        // TODO Level 기반 커브 테이블로 교체 예정. 현재는 고정 float.
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.ScalableFloat)]
-        [SerializeField] [FormerlySerializedAs("scalableFloatMagnitude")] private float _scalableFloatMagnitude;
+        [SerializeField] private ScalableFloat _scalableFloatMagnitude;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.AttributeBased)]
         [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedMagnitude _attributeBasedMagnitude;
@@ -32,7 +31,7 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: FGameplayEffectModifierMagnitude::GetSetByCallerFloat</remarks>
         public SetByCallerMagnitude SetByCallerMagnitude => _setByCallerMagnitude;
 
-        /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 고정값, AttributeBased면 spec 캡처값, SetByCaller면 spec에 태그로 넣은 값. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
+        /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 spec 레벨의 값, AttributeBased면 spec 캡처값, SetByCaller면 spec에 태그로 넣은 값. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
         /// <remarks>UE: FGameplayEffectModifierMagnitude::AttemptCalculateMagnitude</remarks>
         public bool AttemptCalculateMagnitude(GameplayEffectSpec spec, out float outCalculatedMagnitude)
         {
@@ -44,7 +43,7 @@ namespace Core.AbilitySystem.Effect
                 {
                     case MagnitudeCalculationType.ScalableFloat:
                     {
-                        outCalculatedMagnitude = _scalableFloatMagnitude;
+                        outCalculatedMagnitude = _scalableFloatMagnitude.GetValueAtLevel(spec.Level, spec.Definition.name);
                         break;
                     }
 

@@ -217,9 +217,10 @@ namespace Core.AbilitySystem.Editor
                 EditorGUILayout.LabelField("Remaining", $"{active.GetTimeRemaining(worldTime):0.##} / {active.GetDuration():0.##} s");
             }
 
-            if (def.Period > 0f)
+            float period = active.Spec.Period;
+            if (period > 0f)
             {
-                EditorGUILayout.LabelField("Next Period", $"{active.NextPeriodWorldTime:0.##} s (Period {def.Period:0.##} s)");
+                EditorGUILayout.LabelField("Next Period", $"{active.NextPeriodWorldTime:0.##} s (Period {period:0.##} s)");
             }
 
             DrawModifiers(active.Spec);

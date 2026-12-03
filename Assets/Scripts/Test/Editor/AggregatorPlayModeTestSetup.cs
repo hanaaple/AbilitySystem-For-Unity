@@ -93,7 +93,7 @@ namespace Test.Editor
             SetPrivateField(boxed, "_operation", op);
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
-            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", magnitude);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(magnitude));
             SetPrivateField(boxed, "_modifierMagnitude", (GameplayEffectModifierMagnitude)magnitudeBoxed);
             return (GameplayModifier)boxed;
         }
@@ -105,9 +105,9 @@ namespace Test.Editor
             AttributeBasedMagnitude attributeBased = new AttributeBasedMagnitude();
             SetPrivateField(attributeBased, "_backingAttribute", captureDef);
             SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
-            SetPrivateField(attributeBased, "_coefficient", coefficient);
-            SetPrivateField(attributeBased, "_preMultiplyAdditive", 0f);
-            SetPrivateField(attributeBased, "_postMultiplyAdditive", 0f);
+            SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(coefficient));
+            SetPrivateField(attributeBased, "_preMultiplyAdditive", new ScalableFloat(0f));
+            SetPrivateField(attributeBased, "_postMultiplyAdditive", new ScalableFloat(0f));
 
             object boxed = default(GameplayModifier);
             SetPrivateField(boxed, "_attribute", new GameplayAttribute(target));

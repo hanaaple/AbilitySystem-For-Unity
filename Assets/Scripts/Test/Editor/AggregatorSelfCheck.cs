@@ -377,7 +377,7 @@ namespace Test.Editor
             GameplayEffectAttributeCaptureDefinition healthLive = new GameplayEffectAttributeCaptureDefinition(health, AttributeCaptureSource.Source, false);
             GameplayEffectAsset periodicGe = MakeGameplayEffect(GameplayEffectType.Duration, MakeAttributeBasedModifier(speed, healthLive, 1f, 0f, 0f));
             SetPrivateField(periodicGe, "_duration", 100f);
-            SetPrivateField(periodicGe, "_period", 1f);
+            SetPrivateField(periodicGe, "_period", new ScalableFloat(1f));
             SetPrivateField(periodicGe, "_executePeriodicEffectOnApplication", true);
 
             ActiveGameplayEffectHandle periodicHandle = asc.ApplyGameplayEffectToSelf(periodicGe);
@@ -728,7 +728,7 @@ namespace Test.Editor
             SetPrivateField(boxed, "_operation", op);
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
-            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", magnitude);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(magnitude));
             SetPrivateField(boxed, "_modifierMagnitude", (GameplayEffectModifierMagnitude)magnitudeBoxed);
             return (GameplayModifier)boxed;
         }
@@ -738,9 +738,9 @@ namespace Test.Editor
             AttributeBasedMagnitude attributeBased = new AttributeBasedMagnitude();
             SetPrivateField(attributeBased, "_backingAttribute", captureDef);
             SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
-            SetPrivateField(attributeBased, "_coefficient", coefficient);
-            SetPrivateField(attributeBased, "_preMultiplyAdditive", pre);
-            SetPrivateField(attributeBased, "_postMultiplyAdditive", post);
+            SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(coefficient));
+            SetPrivateField(attributeBased, "_preMultiplyAdditive", new ScalableFloat(pre));
+            SetPrivateField(attributeBased, "_postMultiplyAdditive", new ScalableFloat(post));
 
             object boxed = default(GameplayModifier);
             SetPrivateField(boxed, "_attribute", new GameplayAttribute(target));

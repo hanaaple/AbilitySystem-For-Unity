@@ -215,7 +215,7 @@ namespace Test
         {
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
-            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", magnitude);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(magnitude));
             return MakeModifier(attribute, (GameplayEffectModifierMagnitude)magnitudeBoxed);
         }
 
@@ -224,7 +224,7 @@ namespace Test
             var attributeBased = new AttributeBasedMagnitude();
             SetPrivateField(attributeBased, "_backingAttribute", captureDefinition);
             SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
-            SetPrivateField(attributeBased, "_coefficient", 1f);
+            SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(1f));
 
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.AttributeBased);

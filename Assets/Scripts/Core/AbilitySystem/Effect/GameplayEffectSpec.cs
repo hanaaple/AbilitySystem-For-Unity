@@ -21,6 +21,11 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: FGameplayEffectSpec::Duration</remarks>
         public float Duration { get; private set; }
 
+        // 컨테이너가 매 Tick 주기를 확인하므로, 매번 커브를 찾지 않게(행이 없으면 경고가 Tick마다 쌓인다) 레벨이 정해질 때 계산해 둔다
+        /// <summary>이 Spec 레벨에서 계산한 주기(초). 0 이하면 주기 실행 없음.</summary>
+        /// <remarks>UE: FGameplayEffectSpec::GetPeriod</remarks>
+        public float Period { get; private set; }
+
         // 정의(Definition.Modifiers)와 평행한 슬롯 배열(Modifiers[i] ↔ Definition.Modifiers[i]).
         // 배열로 노출 — 라이브 재평가 시 슬롯 magnitude를 제자리 갱신해야 하는데 List·IReadOnlyList 인덱서는 값 타입 복사본을 돌려줘 안 먹는다. 배열 교체는 private set으로 막아 평행 인덱스를 지킨다.
         public GameplayModifierSpec[] Modifiers { get; private set; }
@@ -48,6 +53,7 @@ namespace Core.AbilitySystem.Effect
             Context = context;
             Level = level;
             Duration = definition.Duration;
+            Period = EvaluatePeriod(definition, level);
             _setByCallerTagMagnitudes = new Dictionary<GameplayTag, float>();
 
             Initialize();
@@ -64,6 +70,7 @@ namespace Core.AbilitySystem.Effect
             Context = other.Context;
             Level = other.Level;
             Duration = other.Duration;
+            Period = other.Period;
             _setByCallerTagMagnitudes = new Dictionary<GameplayTag, float>(other._setByCallerTagMagnitudes);
 
             // struct 슬롯 배열이라 Clone()=값 복사=독립. magnitude는 target 캡처 후 CalculateModifierMagnitudes가 다시 채운다.
@@ -135,11 +142,12 @@ namespace Core.AbilitySystem.Effect
             return defaultIfNotFound;
         }
 
-        /// <summary>레벨만 바꾼다. magnitude 재계산은 호출부가 한다.</summary>
+        /// <summary>레벨과 그 레벨의 주기를 바꾼다. magnitude 재계산은 호출부가 한다.</summary>
         /// <remarks>UE: FGameplayEffectSpec::SetLevel</remarks>
         internal void SetLevel(float level)
         {
             Level = level;
+            Period = EvaluatePeriod(Definition, level);
         }
 
         /// <summary>
@@ -323,6 +331,12 @@ namespace Core.AbilitySystem.Effect
 
             outResolvedDefinitions = resolvedDefinitions;
             return executions;
+        }
+
+        private static float EvaluatePeriod(GameplayEffectAsset definition, float level)
+        {
+            ScalableFloat period = definition.Period;
+            return period.GetValueAtLevel(level, definition.name);
         }
     }
 }

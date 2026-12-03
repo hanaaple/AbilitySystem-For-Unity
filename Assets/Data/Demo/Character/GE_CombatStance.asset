@@ -18,7 +18,8 @@ MonoBehaviour:
     \uBCF4\uACE0 \uC606\xB7\uB4A4\uB85C \uAC77\uB294\uB2E4."
   type: 2
   duration: 1
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   stackingType: 2
   stackDurationRefreshPolicy: 0

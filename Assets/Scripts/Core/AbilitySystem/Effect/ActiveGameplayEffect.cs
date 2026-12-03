@@ -29,7 +29,7 @@ namespace Core.AbilitySystem.Effect
             Spec = spec;
             Owner = owner;
             StartWorldTime = startWorldTime;
-            NextPeriodWorldTime = startWorldTime + spec.Definition.Period;
+            NextPeriodWorldTime = startWorldTime + spec.Period;
         }
 
         /// <summary>Spec의 지속시간. Duration 타입이 아니면 <see cref="GameplayEffectConstants.InfiniteDuration"/>.</summary>

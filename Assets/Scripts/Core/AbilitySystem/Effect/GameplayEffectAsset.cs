@@ -12,6 +12,9 @@ namespace Core.AbilitySystem.Effect
     [CreateAssetMenu(menuName = "Ability System/Gameplay Effect", fileName = "GE_New")]
     public sealed class GameplayEffectAsset : ScriptableObject
     {
+        // 커브가 걸리면 레벨마다 주기가 달라 에디터에서 정할 수 없으므로, 주기 설정의 표시 여부는 Value로만 판단한다
+        private const string PeriodValuePath = nameof(_period) + "._value";
+
         [Tooltip("이 GE가 무엇을 하는지 적는 메모. 동작에는 쓰이지 않는다.")]
         [TextArea(2, 6)] [SerializeField] [FormerlySerializedAs("description")] private string _description;
 
@@ -21,10 +24,10 @@ namespace Core.AbilitySystem.Effect
         [Min(0f)] [SerializeField] [FormerlySerializedAs("duration")] private float _duration;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)]
-        [Tooltip("0이면 주기 실행 없음. 0 초과면 해당 간격마다 반복 적용.")]
-        [Min(0f)] [SerializeField] [FormerlySerializedAs("period")] private float _period;
+        [Tooltip("GE 레벨에서 계산한 값이 0 이하면 주기 실행 없음. 0 초과면 해당 간격마다 반복 적용.")]
+        [SerializeField] private ScalableFloat _period;
 
-        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_period), ConditionalOp.Greater, 0f)]
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(PeriodValuePath, ConditionalOp.Greater, 0f)]
         [Tooltip("true면 적용 즉시 1회 실행 후 주기마다 실행. false면 첫 주기 이후부터 실행.")]
         [SerializeField] [FormerlySerializedAs("executePeriodicEffectOnApplication")] private bool _executePeriodicEffectOnApplication = true;
 
@@ -36,7 +39,7 @@ namespace Core.AbilitySystem.Effect
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
         [SerializeField] [FormerlySerializedAs("stackDurationRefreshPolicy")] private GameplayEffectStackingDurationPolicy _stackDurationRefreshPolicy;
 
-        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)] [ConditionalShow(nameof(_period), ConditionalOp.Greater, 0f)]
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)] [ConditionalShow(PeriodValuePath, ConditionalOp.Greater, 0f)]
         [SerializeField] [FormerlySerializedAs("stackPeriodResetPolicy")] private GameplayEffectStackingPeriodPolicy _stackPeriodResetPolicy;
 
         [SerializeField] [FormerlySerializedAs("modifiers")] private List<GameplayModifier> _modifiers;
@@ -56,7 +59,10 @@ namespace Core.AbilitySystem.Effect
 
         public GameplayEffectType Type => _type;
         public float Duration => _duration;
-        public float Period => _period;
+
+        /// <summary>레벨별 주기 정의. 실제 주기는 Spec 레벨로 계산한 <see cref="GameplayEffectSpec.Period"/>를 쓴다.</summary>
+        /// <remarks>UE: UGameplayEffect::Period</remarks>
+        public ScalableFloat Period => _period;
         public bool ExecutePeriodicEffectOnApplication => _executePeriodicEffectOnApplication;
 
         /// <remarks>UE: UGameplayEffect::StackingType</remarks>

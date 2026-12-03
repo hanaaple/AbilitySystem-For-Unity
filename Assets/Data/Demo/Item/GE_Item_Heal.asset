@@ -16,7 +16,8 @@ MonoBehaviour:
     \uD68C\uBCF5\uD55C\uB2E4."
   type: 0
   duration: 0
-  period: 0
+  _period:
+    _value: 0
   executePeriodicEffectOnApplication: 1
   modifiers:
   - attribute:
@@ -26,7 +27,8 @@ MonoBehaviour:
     operation: 0
     modifierMagnitude:
       magnitudeCalculationType: 0
-      scalableFloatMagnitude: 300
+      _scalableFloatMagnitude:
+        _value: 300
       attributeBasedMagnitude:
         backingAttribute:
           captureSource: 0
@@ -35,9 +37,12 @@ MonoBehaviour:
             fieldName: 
           snapshot: 0
         captureValueType: 0
-        coefficient: 0
-        preMultiplyAdditive: 0
-        postMultiplyAdditive: 0
+        _coefficient:
+          _value: 0
+        _preMultiplyAdditive:
+          _value: 0
+        _postMultiplyAdditive:
+          _value: 0
     sourceTags:
       _requireTags:
         _gameplayTags: []
