@@ -40,7 +40,7 @@ namespace Core.Common.Editor
             return found;
         }
 
-        /// <summary>baseType의 인스턴스화 가능한(non-abstract·non-generic·무인자 생성자) 서브클래스를 이름순으로 반환. 도메인 리로드까지 캐시.</summary>
+        /// <summary>baseType의 서브클래스 중 편집기에서 고를 수 있는 것(public·non-abstract·non-generic·무인자 생성자)을 이름순으로 반환. 도메인 리로드까지 캐시.</summary>
         public static IReadOnlyList<Type> GetConcreteSubclasses(Type baseType)
         {
             if (Cache.TryGetValue(baseType, out IReadOnlyList<Type> cached))
@@ -48,7 +48,9 @@ namespace Core.Common.Editor
                 return cached;
             }
 
+            // private·internal 타입은 선언한 곳 안에서만 쓰라는 뜻이라 고를 대상에서 뺀다(셀프체크 안 테스트용 하위 클래스 등)
             IReadOnlyList<Type> types = TypeCache.GetTypesDerivedFrom(baseType)
+                .Where(type => type.IsVisible)
                 .Where(type => !type.IsAbstract)
                 .Where(type => !type.IsGenericType)
                 .Where(type => type.GetConstructor(Type.EmptyTypes) != null)
