@@ -54,7 +54,7 @@
 | `conversation.md` | 대화 규율(답변 방식) — **유저에게 답하기 전에** 따른다. |
 | `work-scope.md` | 작업 착수·범위 — 착수 지시 구분, 지시 범위만, 큰 작업은 먼저 묻기. **코드·문서·에셋을 만들거나 고치기 전에**. |
 | `git-harness.md` | 에이전트 git 작업 규약 — 커밋·push·병합은 유저 요청 시만, 병합 전후 절차(이 프로젝트의 커밋 형식·확인 항목 출처는 안에서 `dev/git-convention.md`로). **커밋·push·PR·병합 전에**. |
-| `test-harness.md` | 테스트 원칙 — 직접 테스트(에디터 GUI는 실제 화면으로)·유저 조작 처리·끝나면 되돌리기·내부 구현 변경 시 외부 사용 확인. 실행 절차는 [../project/unity-test-harness.md](../project/unity-test-harness.md). |
+| `qa-harness.md` | QA·테스트 원칙과 자동화 QA 파이프라인 — 계획(영향·위험) → 설계(테스트 기법) → 구현 → 진입 확인 → 실행 → 결함 처리 → 종료·보고, 에이전트 자동 진행과 유저 제어 지점(U0~U5) 구분. **feature·TODO 항목을 완료할 때(완료 보고 전)**. Unity 실행 수단은 [../project/unity-test-harness.md](../project/unity-test-harness.md). |
 
 **상태 문서**
 
