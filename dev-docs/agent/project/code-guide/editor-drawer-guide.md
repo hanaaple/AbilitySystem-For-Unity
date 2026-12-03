@@ -7,6 +7,12 @@
 
 ---
 
+## 0. 원칙 — 그리디하게 구현하지 않는다
+
+- 에디터 구현에서 중요한 것은 당장 그려지게 만드는 것이 아니라 **유지보수성과 디자인**이다. 눈앞의 요구만 채우는 그리디한 구현을 하지 않고, 깔끔하게 구현한다. _(유저, 2026-12-02)_
+
+---
+
 ## 1. 먼저 재사용할 것 (있으면 새로 만들지 않는다)
 
 공용 에디터 헬퍼는 **`Assets/Scripts/Core/Common/Editor/`** 에 있다(런타임 참조가 필요한 속성만 `Editor` 폴더 밖 `Core.Common`에). 아래로 되는 일은 직접 배선하지 않는다.
@@ -14,12 +20,13 @@
 | 유틸 | 용도 |
 |---|---|
 | `TypeChoiceList.Create(...)` | 타입 선택 팝업이 달린 다형 리스트를 `ReorderableList`로 통째 생성. 삽입·Update/Apply·빈 상태 팝업까지 처리. 호출부는 (1)후보 타입 (2)`onAdd(element,type)`만 준다. |
-| `EditorTypeUtility.GetConcreteSubclasses(baseType)` | non-abstract·non-generic·무인자 생성자 구체 서브클래스를 이름순으로(캐시). |
+| `EditorTypeUtility.GetConcreteSubclasses(baseType)` | 고를 수 있는(public·non-abstract·non-generic·무인자 생성자) 구체 서브클래스를 이름순으로(캐시). 테스트용 하위 클래스는 private 중첩으로 두면 선택지에 안 뜬다. |
 | `EditorTypeUtility.FindScript(type)` | 타입 → 소스 `MonoScript`(파일명=클래스명 관례로 검색, 캐시). ping/open·아이콘 표시용. |
 | `SubclassSelectorDrawer` + `Core.Common.SubclassSelectorAttribute` | AQN 문자열 필드를 특정 베이스의 서브클래스 선택 UI로. **자동 경로**: 필드에 `[SubclassSelector(typeof(Base))]` 한 줄이면 끝. UI는 선택된 타입의 스크립트를 오브젝트 필드처럼 표시(단일클릭 ping / 더블클릭 open) + 우측 검색 팝업. |
 | `SubclassSelectorDrawer.DrawSelector / CollectArrayValues / CollectSiblingValues` | **직접 경로** 재사용 조각. 중복 제외 등 정책이 필요한 전용 드로어가 `excluded`를 모아(`CollectSiblingValues`/`CollectArrayValues`) `DrawSelector`에 넘겨 조립한다. |
-| `SubclassAdvancedDropdown` | 검색 가능한 네이티브 타입 선택 팝업(Add Component 창과 동일). `SubclassSelectorDrawer`가 내부적으로 사용. |
-| `EditorDrawUtility` | Foldout Rect/볼드 스타일 등 반복 GUI 헬퍼. |
+| `SubclassAdvancedDropdown` | 검색 가능한 네이티브 타입 선택 팝업(Add Component 창과 동일). `SubclassSelectorDrawer`·`TypeChoiceList`가 내부적으로 사용. 트리 형태 — 클래스에 `Core.Common.SubclassMenuAttribute("폴더/하위폴더")`를 붙이면 그 폴더에, 안 붙이면 `Default` 폴더에 놓인다(항목 이름은 항상 클래스 이름). |
+| `EditorDrawUtility` | Foldout Rect/볼드 스타일·보이는 직계 자식 목록(`GetVisibleChildren`) 등 반복 GUI 헬퍼. |
+| `FoldoutRows` | 접기 제목 + 들여쓴 필드 행 묶음(접으면 요약 한 줄). 드로어는 제목·행 목록·요약만 정하고 높이·그리기는 같은 행 목록으로 맡긴다. |
 
 ---
 
