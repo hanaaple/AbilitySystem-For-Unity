@@ -7,7 +7,7 @@ using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.Abilities
 {
-    /// <summary>어빌리티의 런타임 부분. 정의 에셋(<see cref="GameplayAbilityAsset"/>)이 하위 클래스 인스턴스를 원형으로 들고(필드 값 저장), 부여될 때마다 원형을 복제해 GameObject별 상태와 동작을 갖는다. 하위 클래스도 [Serializable]이어야 저장된다.</summary>
+    /// <summary>어빌리티의 런타임 부분. 정의 에셋(<see cref="GameplayAbilityAsset"/>)이 하위 클래스 인스턴스를 원형으로 들고(필드 값 저장), 부여될 때마다 원형을 복제해 GameObject별 상태와 동작을 갖는다. 하위 클래스도 [Serializable]이어야 저장된다. 하위 클래스에 <see cref="Core.Common.SubclassMenuAttribute"/>를 붙이면 선택 팝업에서 놓일 위치(트리 경로)를 정할 수 있다.</summary>
     /// <remarks>UE: UGameplayAbility</remarks>
     [Serializable]
     public abstract class GameplayAbility

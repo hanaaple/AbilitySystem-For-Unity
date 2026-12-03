@@ -6,6 +6,7 @@ namespace Core.AbilitySystem.Effect
     /// <summary>
     /// GE 실행 시 커스텀 계산 로직을 수행하는 추상 클래스 — 단순 Modifier로 표현하기 어려운 복합 계산(예: Source Damage - Target Armor)용.
     /// Execute() 안에서 output.AddOutputModifier()로 결과를 내면 ASC가 BaseValue에 즉시 적용한다. 입력(parameters)과 출력(output)은 분리해 받는다.
+    /// 하위 클래스에 <see cref="Core.Common.SubclassMenuAttribute"/>를 붙이면 선택 팝업에서 놓일 위치(트리 경로)를 정할 수 있다.
     /// </summary>
     public abstract class GameplayEffectExecution
     {

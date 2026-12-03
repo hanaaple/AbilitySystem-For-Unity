@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
@@ -12,6 +13,9 @@ namespace Core.Common.Editor
         // 팝업 내용이 꽉 차는 기준 크기. 드로어가 정렬 폭 기준으로도 참조한다.
         public const float MinWidth = 260f;
         public const float MinHeight = 320f;
+
+        // SubclassMenuAttribute를 안 붙인 타입이 들어가는 폴더. 이름을 바꾸면 SubclassMenuAttribute 설명도 맞춘다.
+        private const string DefaultFolder = "Default";
 
         private readonly string _title;
         private readonly IReadOnlyList<Type> _types;
@@ -69,9 +73,26 @@ namespace Core.Common.Editor
                 root.AddSeparator();
             }
 
-            foreach (Type type in _types)
+            // 같은 경로의 폴더를 한 번만 만들도록 경로별 폴더 항목을 모은다. 키는 루트부터 그 폴더까지의 경로.
+            var folders = new Dictionary<string, AdvancedDropdownItem>();
+            foreach ((Type type, string[] segments) in GetMenuEntries())
             {
-                root.AddChild(new TypeItem(ObjectNames.NicifyVariableName(type.Name), type, id++));
+                AdvancedDropdownItem parent = root;
+                string folderPath = string.Empty;
+                for (int i = 0; i < segments.Length - 1; i++)
+                {
+                    folderPath = folderPath + "/" + segments[i];
+                    if (!folders.TryGetValue(folderPath, out AdvancedDropdownItem folder))
+                    {
+                        folder = new AdvancedDropdownItem(segments[i]);
+                        parent.AddChild(folder);
+                        folders.Add(folderPath, folder);
+                    }
+
+                    parent = folder;
+                }
+
+                parent.AddChild(new TypeItem(segments[^1], type, id++));
             }
 
             if (_onNewScript != null)
@@ -101,6 +122,22 @@ namespace Core.Common.Editor
             {
                 _onSelected(typeItem.Type);
             }
+        }
+
+        // 팝업은 추가한 순서대로 보이므로 경로순으로 정렬해 폴더·항목이 이름순으로 놓이게 한다.
+        private IEnumerable<(Type Type, string[] Segments)> GetMenuEntries()
+        {
+            return _types
+                .Select(type => (Type: type, Segments: GetMenuSegments(type)))
+                .OrderBy(entry => string.Join("/", entry.Segments), StringComparer.Ordinal);
+        }
+
+        private static string[] GetMenuSegments(Type type)
+        {
+            var menu = (SubclassMenuAttribute)Attribute.GetCustomAttribute(type, typeof(SubclassMenuAttribute), false);
+            string[] folders = menu != null ? (menu.Path ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries) : new[] { DefaultFolder };
+            string leaf = ObjectNames.NicifyVariableName(type.Name);
+            return folders.Append(leaf).ToArray();
         }
     }
 }

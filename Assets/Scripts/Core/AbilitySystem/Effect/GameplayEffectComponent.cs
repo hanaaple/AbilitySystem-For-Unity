@@ -5,6 +5,7 @@ namespace Core.AbilitySystem.Effect
     /// <summary>
     /// GE의 기능 하나를 맡는 부품. GE 에셋이 목록으로 들고, GE가 적용·추가·실행될 때마다 각 Component를 부른다.
     /// 에셋 안에 하나만 있는 인스턴스를 모든 적용이 함께 쓰므로, 적용 대상별 상태를 필드에 두지 않는다.
+    /// 하위 클래스에 <see cref="Core.Common.SubclassMenuAttribute"/>를 붙이면 선택 팝업에서 놓일 위치(트리 경로)를 정할 수 있다.
     /// </summary>
     /// <remarks>UE: UGameplayEffectComponent</remarks>
     [Serializable]
