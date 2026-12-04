@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -18,6 +19,22 @@ namespace Core.Common.Editor
         public static Rect GetFoldoutRect(Rect rect)
         {
             return new Rect(rect.x + DragHandleWidth, rect.y, rect.width - DragHandleWidth, EditorGUIUtility.singleLineHeight);
+        }
+
+        public static List<SerializedProperty> GetVisibleChildren(SerializedProperty property)
+        {
+            var children = new List<SerializedProperty>();
+            SerializedProperty iterator = property.Copy();
+            SerializedProperty end = property.GetEndProperty();
+
+            bool enterChildren = true;
+            while (iterator.NextVisible(enterChildren) && !SerializedProperty.EqualContents(iterator, end))
+            {
+                enterChildren = false;
+                children.Add(iterator.Copy());
+            }
+
+            return children;
         }
     }
 }

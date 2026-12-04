@@ -58,7 +58,7 @@ namespace Core.Common.Editor
             position = EditorGUI.PrefixLabel(position, label);
 
             string aqn = property.stringValue;
-            Type current = string.IsNullOrEmpty(aqn) ? null : Type.GetType(aqn);
+            Type current = SubclassTypeUtility.Resolve(aqn);
 
             Rect scriptRect = new Rect(position.x, position.y, position.width - DropdownWidth - Gap, position.height);
             Rect dropdownRect = new Rect(position.xMax - DropdownWidth, position.y, DropdownWidth, position.height);

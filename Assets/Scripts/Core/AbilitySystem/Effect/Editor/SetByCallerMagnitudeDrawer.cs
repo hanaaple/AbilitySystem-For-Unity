@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Core.AbilitySystem.Tag.Editor;
 using UnityEditor;
 using UnityEngine;
 
@@ -17,6 +19,12 @@ namespace Core.AbilitySystem.Effect.Editor
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             EditorGUI.PropertyField(position, property.FindPropertyRelative(DataTagName), true);
+        }
+
+        public static string GetSummary(SerializedProperty property)
+        {
+            List<string> tagNames = GameplayTagPropertyHandle.ReadTagNames(property.FindPropertyRelative(DataTagName), false);
+            return tagNames.Count > 0 ? tagNames[0] : "(태그 없음)";
         }
     }
 }

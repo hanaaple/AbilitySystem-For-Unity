@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Core.AbilitySystem.Attribute;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using Core.Common.Editor;
 using UnityEditor;
 using UnityEditorInternal;
@@ -46,8 +47,6 @@ namespace Core.AbilitySystem.Effect.Editor
 
         // Modifier와 Calculation Modifier가 같은 이름으로 가진 필드. Magnitude·태그 조건은 각자의 전용 드로어가 그린다.
         private const string ModifierMagnitudePropertyName = "_modifierMagnitude";
-        private const string AttributeBasedMagnitudePropertyName = "_modifierMagnitude._attributeBasedMagnitude";
-        private const string CoefficientPropertyName = "_modifierMagnitude._attributeBasedMagnitude._coefficient._value";
         private const string SourceTagsPropertyName = "_sourceTags";
         private const string TargetTagsPropertyName = "_targetTags";
 
@@ -253,8 +252,9 @@ namespace Core.AbilitySystem.Effect.Editor
             list.index = newIndex;
 
             SerializedProperty added = list.serializedProperty.GetArrayElementAtIndex(newIndex);
+            added.boxedValue = GameplayModifier.CreateDefault();
             added.isExpanded = true;
-            ExpandMagnitudeAndSetDefaultCoefficient(added);
+            ExpandModifierMagnitude(added);
         }
 
         private void DrawModifierElement(Rect rect, int index, bool isActive, bool isFocused)
@@ -492,7 +492,7 @@ namespace Core.AbilitySystem.Effect.Editor
             SerializedProperty added = calculationModifiers.GetArrayElementAtIndex(newIndex);
             added.boxedValue = new GameplayEffectExecutionScopedModifierInfo();
             added.isExpanded = true;
-            ExpandMagnitudeAndSetDefaultCoefficient(added);
+            ExpandModifierMagnitude(added);
 
             if (captureDefinitions.Length > 0)
             {
@@ -529,8 +529,8 @@ namespace Core.AbilitySystem.Effect.Editor
         // Execution 클래스를 한 번 만들어 Defs()를 읽는다(UE는 클래스 CDO에서 읽는다). 클래스가 없거나 못 만들면 빈 목록.
         private static GameplayEffectAttributeCaptureDefinition[] GetCaptureDefinitions(string calculationClassName)
         {
-            Type type = string.IsNullOrEmpty(calculationClassName) ? null : Type.GetType(calculationClassName);
-            if (type == null || type.IsAbstract || !typeof(GameplayEffectExecution).IsAssignableFrom(type))
+            Type type = SubclassTypeUtility.ResolveConcreteSubclass<GameplayEffectExecution>(calculationClassName);
+            if (type == null)
             {
                 return Array.Empty<GameplayEffectAttributeCaptureDefinition>();
             }
@@ -724,21 +724,14 @@ namespace Core.AbilitySystem.Effect.Editor
             EditorGUIUtility.labelWidth = prevLabelWidth;
         }
 
-        // 새 요소(GE Modifier·Calculation Modifier)는 바로 편집할 수 있게 Magnitude·AttributeBased 묶음을 펼친다(isExpanded 기본값은 false).
-        // AttributeBased coefficient 기본값 1: AttributeBasedMagnitude의 `_coefficient = new(1f)` 필드 이니셜라이저는
-        // C# new 경로에서만 돌고, 직렬화 경로(arraySize++·boxedValue)에선 실행되지 않아 float 기본값 0이 된다.
-        // 0이면 (value+Pre)*coef+Post 식이 통째로 0이 되므로 여기서 명시적으로 1을 넣는다.
-        private static void ExpandMagnitudeAndSetDefaultCoefficient(SerializedProperty element)
+        private static void ExpandModifierMagnitude(SerializedProperty element)
         {
             SerializedProperty modifierMagnitude = element.FindPropertyRelative(ModifierMagnitudePropertyName);
             modifierMagnitude.isExpanded = true;
-            SerializedProperty attributeBased = element.FindPropertyRelative(AttributeBasedMagnitudePropertyName);
-            attributeBased.isExpanded = true;
 
-            SerializedProperty coefficient = element.FindPropertyRelative(CoefficientPropertyName);
-            if (coefficient != null)
+            foreach (SerializedProperty payload in EditorDrawUtility.GetVisibleChildren(modifierMagnitude))
             {
-                coefficient.floatValue = 1f;
+                payload.isExpanded = true;
             }
         }
 
@@ -766,7 +759,7 @@ namespace Core.AbilitySystem.Effect.Editor
 
         private static string GetExecutionSummary(SerializedProperty calculationClass, SerializedProperty calculationModifiers)
         {
-            Type type = string.IsNullOrEmpty(calculationClass.stringValue) ? null : Type.GetType(calculationClass.stringValue);
+            Type type = SubclassTypeUtility.Resolve(calculationClass.stringValue);
             string classLabel = type != null ? ObjectNames.NicifyVariableName(type.Name) : "(Calculation Class 미지정)";
             return $"{classLabel}{SummarySeparator}Calculation Modifiers {calculationModifiers.arraySize}";
         }

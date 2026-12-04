@@ -370,7 +370,7 @@ namespace Core.AbilitySystem.Editor
             }
         }
 
-        /// <summary>이 캡처 정의를 컨테이너에 등록시킨 공급원을 역추적한다(<see cref="GameplayEffectSpec.SetupAttributeCaptureDefinitions"/>의 두 경로 — AttributeBased modifier / Execution의 Defs). 컨테이너가 정의를 중복 제거하므로 여러 공급원이 같은 정의를 등록했으면 모두 모아 표시한다.</summary>
+        /// <summary>이 캡처 정의를 컨테이너에 등록시킨 공급원을 역추적한다(<see cref="GameplayEffectSpec.SetupAttributeCaptureDefinitions"/>의 경로 — modifier magnitude(AttributeBased·계산 클래스) / Execution의 Defs). 컨테이너가 정의를 중복 제거하므로 여러 공급원이 같은 정의를 등록했으면 모두 모아 표시한다.</summary>
         private static string ResolveCaptureOrigin(GameplayEffectSpec spec, GameplayEffectAttributeCaptureDefinition def)
         {
             var origins = new List<string>();
@@ -380,7 +380,7 @@ namespace Core.AbilitySystem.Editor
             {
                 GameplayModifier modifier = modifiers[i];
                 GameplayEffectModifierMagnitude modifierMagnitude = modifier.ModifierMagnitude;
-                if (modifierMagnitude.MagnitudeCalculationType == MagnitudeCalculationType.AttributeBased && modifierMagnitude.AttributeBasedMagnitude.BackingAttribute.Equals(def))
+                if (modifierMagnitude.GetAttributeCaptureDefinitions().Contains(def))
                 {
                     origins.Add($"Modifier[{i}]");
                 }
