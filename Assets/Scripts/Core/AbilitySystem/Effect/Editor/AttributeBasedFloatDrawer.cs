@@ -5,9 +5,9 @@ using UnityEngine;
 
 namespace Core.AbilitySystem.Effect.Editor
 {
-    /// <summary>AttributeBasedMagnitude를 접기 묶음(<see cref="FoldoutRows"/>)으로 그리는 PropertyDrawer. 접으면 한 줄 요약만 남는다. 계산식: (capturedValue + Pre-Add) * Coefficient + Post-Add.</summary>
-    [CustomPropertyDrawer(typeof(AttributeBasedMagnitude))]
-    public sealed class AttributeBasedMagnitudeDrawer : PropertyDrawer
+    /// <summary>AttributeBasedFloat을 접기 묶음(<see cref="FoldoutRows"/>)으로 그리는 PropertyDrawer. 접으면 한 줄 요약만 남는다. 계산식: (capturedValue + Pre-Add) * Coefficient + Post-Add.</summary>
+    [CustomPropertyDrawer(typeof(AttributeBasedFloat))]
+    public sealed class AttributeBasedFloatDrawer : PropertyDrawer
     {
         private const string Title = "Attribute Based";
 

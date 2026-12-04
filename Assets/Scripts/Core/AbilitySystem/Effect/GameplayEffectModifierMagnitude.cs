@@ -17,19 +17,19 @@ namespace Core.AbilitySystem.Effect
         [SerializeField] private ScalableFloat _scalableFloatMagnitude;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.AttributeBased)]
-        [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedMagnitude _attributeBasedMagnitude;
+        [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedFloat _attributeBasedMagnitude;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.SetByCaller)]
-        [SerializeField] private SetByCallerMagnitude _setByCallerMagnitude;
+        [SerializeField] private SetByCallerFloat _setByCallerMagnitude;
 
         public MagnitudeCalculationType MagnitudeCalculationType => _magnitudeCalculationType;
 
         /// <summary>AttributeBased 계산 정의. <see cref="MagnitudeCalculationType"/>가 AttributeBased일 때만 의미가 있다.</summary>
-        public AttributeBasedMagnitude AttributeBasedMagnitude => _attributeBasedMagnitude;
+        public AttributeBasedFloat AttributeBasedMagnitude => _attributeBasedMagnitude;
 
         /// <summary>SetByCaller 정의. <see cref="MagnitudeCalculationType"/>가 SetByCaller일 때만 의미가 있다.</summary>
         /// <remarks>UE: FGameplayEffectModifierMagnitude::GetSetByCallerFloat</remarks>
-        public SetByCallerMagnitude SetByCallerMagnitude => _setByCallerMagnitude;
+        public SetByCallerFloat SetByCallerMagnitude => _setByCallerMagnitude;
 
         /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 spec 레벨의 값, AttributeBased면 spec 캡처값, SetByCaller면 spec에 태그로 넣은 값. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
         /// <remarks>UE: FGameplayEffectModifierMagnitude::AttemptCalculateMagnitude</remarks>

@@ -5,9 +5,9 @@ using UnityEngine;
 
 namespace Core.AbilitySystem.Effect.Editor
 {
-    /// <summary>SetByCallerMagnitude를 접기 없이 Data Tag 한 줄로 그린다 — 필드가 태그 하나뿐이라 struct 접기는 단계만 늘린다.</summary>
-    [CustomPropertyDrawer(typeof(SetByCallerMagnitude))]
-    public sealed class SetByCallerMagnitudeDrawer : PropertyDrawer
+    /// <summary>SetByCallerFloat을 접기 없이 Data Tag 한 줄로 그린다 — 필드가 태그 하나뿐이라 struct 접기는 단계만 늘린다.</summary>
+    [CustomPropertyDrawer(typeof(SetByCallerFloat))]
+    public sealed class SetByCallerFloatDrawer : PropertyDrawer
     {
         private const string DataTagName = "_dataTag";
 

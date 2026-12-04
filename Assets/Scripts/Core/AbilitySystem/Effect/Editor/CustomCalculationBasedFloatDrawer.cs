@@ -7,8 +7,8 @@ using UnityEngine;
 
 namespace Core.AbilitySystem.Effect.Editor
 {
-    [CustomPropertyDrawer(typeof(CustomCalculationBasedMagnitude))]
-    public sealed class CustomCalculationBasedMagnitudeDrawer : PropertyDrawer
+    [CustomPropertyDrawer(typeof(CustomCalculationBasedFloat))]
+    public sealed class CustomCalculationBasedFloatDrawer : PropertyDrawer
     {
         private const string Title = "Custom Calculation";
 

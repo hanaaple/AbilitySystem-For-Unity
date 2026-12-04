@@ -139,17 +139,17 @@ namespace Core.AbilitySystem.Effect.Editor
 
                 case MagnitudeCalculationType.AttributeBased:
                 {
-                    return AttributeBasedMagnitudeDrawer.GetSummary(payload);
+                    return AttributeBasedFloatDrawer.GetSummary(payload);
                 }
 
                 case MagnitudeCalculationType.CustomCalculationClass:
                 {
-                    return CustomCalculationBasedMagnitudeDrawer.GetSummary(payload);
+                    return CustomCalculationBasedFloatDrawer.GetSummary(payload);
                 }
 
                 case MagnitudeCalculationType.SetByCaller:
                 {
-                    return SetByCallerMagnitudeDrawer.GetSummary(payload);
+                    return SetByCallerFloatDrawer.GetSummary(payload);
                 }
 
                 default:

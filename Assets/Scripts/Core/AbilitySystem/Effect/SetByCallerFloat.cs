@@ -7,7 +7,7 @@ namespace Core.AbilitySystem.Effect
     /// <summary>SetByCaller magnitude 정의 — Spec을 만드는 쪽이 <see cref="DataTag"/>를 키로 넣은 값을 magnitude로 쓴다.</summary>
     /// <remarks>UE: FSetByCallerFloat</remarks>
     [Serializable]
-    public struct SetByCallerMagnitude
+    public struct SetByCallerFloat
     {
         [SerializeField] [GameplayTagCategories("SetByCaller")] private GameplayTag _dataTag;
 
