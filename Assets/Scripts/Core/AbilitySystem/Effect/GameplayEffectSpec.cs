@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Effect
@@ -36,7 +37,7 @@ namespace Core.AbilitySystem.Effect
         /// <summary><see cref="Executions"/>와 평행한 Execution 정의(ExecutionDefinitions[i] ↔ Executions[i]). 실행 때 정의의 Calculation Modifier를 읽는다.</summary>
         public IReadOnlyList<GameplayEffectExecutionDefinition> ExecutionDefinitions { get; private set; }
 
-        /// <summary>이 GE 계산(AttributeBased·Execution)이 참조하는 캡처 어트리뷰트 묶음. 생성 시 Source, 적용 시 Target을 캡처.</summary>
+        /// <summary>이 GE 계산(AttributeBased·CustomCalculationClass·Execution)이 참조하는 캡처 어트리뷰트 묶음. 생성 시 Source, 적용 시 Target을 캡처.</summary>
         public GameplayEffectAttributeCaptureSpecContainer CapturedRelevantAttributes { get; private set; }
 
         /// <summary>Source 태그. 액터 태그는 생성 시 Instigator에서 캡처한다.</summary>
@@ -251,18 +252,19 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
-        /// 이 GE 계산이 필요로 하는 캡처 정의를 컨테이너에 등록한다 — ① AttributeBased modifier의 backing 캡처,
-        /// ② 각 Execution이 선언한 캡처(<see cref="GameplayEffectExecution.Defs"/>).
+        /// 이 GE 계산이 필요로 하는 캡처 정의를 컨테이너에 등록한다 — ① modifier magnitude가 쓰는 캡처(AttributeBased의 backing·계산 클래스의 캡처),
+        /// ② 각 Execution이 선언한 캡처(<see cref="GameplayEffectExecution.Defs"/>), ③ Calculation Modifier magnitude가 쓰는 캡처.
         /// </summary>
+        /// <remarks>UE: FGameplayEffectSpec::SetupAttributeCaptureDefinitions</remarks>
         private void SetupAttributeCaptureDefinitions()
         {
-            // ① AttributeBased magnitude를 쓰는 modifier의 backing 캡처 정의.
+            // ① modifier magnitude가 쓰는 캡처 정의.
             foreach (GameplayModifier modifier in Definition.Modifiers)
             {
                 GameplayEffectModifierMagnitude modifierMagnitude = modifier.ModifierMagnitude;
-                if (modifierMagnitude.MagnitudeCalculationType == MagnitudeCalculationType.AttributeBased)
+                foreach (GameplayEffectAttributeCaptureDefinition definition in modifierMagnitude.GetAttributeCaptureDefinitions())
                 {
-                    CapturedRelevantAttributes.AddCaptureDefinition(modifierMagnitude.AttributeBasedMagnitude.BackingAttribute);
+                    CapturedRelevantAttributes.AddCaptureDefinition(definition);
                 }
             }
 
@@ -275,7 +277,7 @@ namespace Core.AbilitySystem.Effect
                 }
             }
 
-            // ③ Calculation Modifier의 magnitude가 AttributeBased면 그 backing 캡처 정의.
+            // ③ Calculation Modifier magnitude가 쓰는 캡처 정의.
             foreach (GameplayEffectExecutionDefinition executionDefinition in ExecutionDefinitions)
             {
                 foreach (GameplayEffectExecutionScopedModifierInfo scopedModifier in executionDefinition.CalculationModifiers)
@@ -318,8 +320,8 @@ namespace Core.AbilitySystem.Effect
                     continue;
                 }
 
-                Type type = Type.GetType(typeName);
-                if (type == null || !typeof(GameplayEffectExecution).IsAssignableFrom(type) || type.IsAbstract)
+                Type type = SubclassTypeUtility.ResolveConcreteSubclass<GameplayEffectExecution>(typeName);
+                if (type == null)
                 {
                     Debug.LogWarning($"[GESpec] Execution 타입 해석 실패 — '{definition.name}' 의 '{typeName}'을 건너뜀.");
                     continue;

@@ -19,19 +19,35 @@ namespace Core.AbilitySystem.Effect
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.AttributeBased)]
         [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedFloat _attributeBasedMagnitude;
 
+        [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.CustomCalculationClass)]
+        [SerializeField] private CustomCalculationBasedFloat _customMagnitude;
+
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.SetByCaller)]
         [SerializeField] private SetByCallerFloat _setByCallerMagnitude;
 
         public MagnitudeCalculationType MagnitudeCalculationType => _magnitudeCalculationType;
 
-        /// <summary>AttributeBased 계산 정의. <see cref="MagnitudeCalculationType"/>가 AttributeBased일 때만 의미가 있다.</summary>
-        public AttributeBasedFloat AttributeBasedMagnitude => _attributeBasedMagnitude;
+        public static GameplayEffectModifierMagnitude CreateDefault()
+        {
+            return new GameplayEffectModifierMagnitude
+            {
+                _attributeBasedMagnitude = new AttributeBasedFloat(),
+                _customMagnitude = new CustomCalculationBasedFloat(),
+            };
+        }
 
-        /// <summary>SetByCaller 정의. <see cref="MagnitudeCalculationType"/>가 SetByCaller일 때만 의미가 있다.</summary>
-        /// <remarks>UE: FGameplayEffectModifierMagnitude::GetSetByCallerFloat</remarks>
-        public SetByCallerFloat SetByCallerMagnitude => _setByCallerMagnitude;
+        /// <remarks>UE: FGameplayEffectModifierMagnitude::GetCustomMagnitudeCalculationClass</remarks>
+        public Type GetCustomMagnitudeCalculationClass()
+        {
+            if (_magnitudeCalculationType != MagnitudeCalculationType.CustomCalculationClass)
+            {
+                return null;
+            }
 
-        /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 spec 레벨의 값, AttributeBased면 spec 캡처값, SetByCaller면 spec에 태그로 넣은 값. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
+            return _customMagnitude?.CalculationClassMagnitude;
+        }
+
+        /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 spec 레벨의 값, AttributeBased면 spec 캡처값, CustomCalculationClass면 계산 클래스가 낸 값, SetByCaller면 spec에 태그로 넣은 값. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
         /// <remarks>UE: FGameplayEffectModifierMagnitude::AttemptCalculateMagnitude</remarks>
         public bool AttemptCalculateMagnitude(GameplayEffectSpec spec, out float outCalculatedMagnitude)
         {
@@ -60,11 +76,18 @@ namespace Core.AbilitySystem.Effect
                         break;
                     }
 
-                    // 구현 전이라 계산 실패로 돌려, 조용히 0이 되지 않고 Spec이 경고를 남기게 한다
                     case MagnitudeCalculationType.CustomCalculationClass:
                     {
-                        outCalculatedMagnitude = 0;
-                        bCanCalc = false;
+                        if (GetCustomMagnitudeCalculationClass() != null)
+                        {
+                            outCalculatedMagnitude = _customMagnitude.CalculateMagnitude(spec);
+                        }
+                        else
+                        {
+                            outCalculatedMagnitude = 0;
+                            bCanCalc = false;
+                        }
+
                         break;
                     }
 
@@ -117,17 +140,29 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: FGameplayEffectModifierMagnitude::GetAttributeCaptureDefinitions</remarks>
         public List<GameplayEffectAttributeCaptureDefinition> GetAttributeCaptureDefinitions()
         {
-            List<GameplayEffectAttributeCaptureDefinition> outCaptureDefs = new();
+            List<GameplayEffectAttributeCaptureDefinition> outCaptureDefinitions = new();
             switch (_magnitudeCalculationType)
             {
                 case MagnitudeCalculationType.AttributeBased:
                 {
-                    outCaptureDefs.Add(_attributeBasedMagnitude.BackingAttribute);
+                    outCaptureDefinitions.Add(_attributeBasedMagnitude.BackingAttribute);
+                    break;
+                }
+
+                case MagnitudeCalculationType.CustomCalculationClass:
+                {
+                    Type calculationClass = GetCustomMagnitudeCalculationClass();
+                    if (calculationClass != null)
+                    {
+                        GameplayModMagnitudeCalculation calculation = (GameplayModMagnitudeCalculation)Activator.CreateInstance(calculationClass);
+                        outCaptureDefinitions.AddRange(calculation.GetAttributeCaptureDefinitions());
+                    }
+
                     break;
                 }
             }
 
-            return outCaptureDefs;
+            return outCaptureDefinitions;
         }
     }
 }

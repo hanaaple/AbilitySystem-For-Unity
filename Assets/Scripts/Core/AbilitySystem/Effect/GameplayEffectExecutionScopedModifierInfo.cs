@@ -16,7 +16,7 @@ namespace Core.AbilitySystem.Effect
     {
         [SerializeField] [FormerlySerializedAs("capturedAttribute")] private GameplayEffectAttributeCaptureDefinition _capturedAttribute;
         [SerializeField] [FormerlySerializedAs("modifierOp")] private GameplayModifierOperation _modifierOp;
-        [SerializeField] [FormerlySerializedAs("modifierMagnitude")] private GameplayEffectModifierMagnitude _modifierMagnitude;
+        [SerializeField] [FormerlySerializedAs("modifierMagnitude")] private GameplayEffectModifierMagnitude _modifierMagnitude = GameplayEffectModifierMagnitude.CreateDefault();
         [Tooltip("이 modifier가 적용되려면 Source가 갖춰야 할 태그 조건.")]
         [SerializeField] [FormerlySerializedAs("sourceTags")] private GameplayTagRequirements _sourceTags = new();
 
