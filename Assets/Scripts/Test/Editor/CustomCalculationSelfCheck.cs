@@ -5,6 +5,7 @@ using Core.AbilitySystem;
 using Core.AbilitySystem.Attribute;
 using Core.AbilitySystem.Editor;
 using Core.AbilitySystem.Effect;
+using Core.AbilitySystem.Tag;
 using Core.Common;
 using Core.Common.Curve;
 using Game.Character;
@@ -15,7 +16,7 @@ namespace Test.Editor
 {
     // 클릭 한 번으로 CustomCalculationClass magnitude(계산 클래스 GameplayModMagnitudeCalculation)를 검증하는 에디터 전용 셀프체크(Play 모드 불필요).
     // A: 계산식·레벨 / B: Final Lookup Curve / C: 캡처(Source·Target·live·snapshot·없음·정의 밖) / D: 계산 클래스 이름 오류·바뀜
-    // G: Execution Calculation Modifier / H: 디버그 인스펙터 공급원
+    // G: Execution Calculation Modifier / H: 디버그 인스펙터 공급원 / I: 계산 클래스 헬퍼(SetByCaller·Source/Target 태그)
     // 기대값 근거는 UE 5.8 GameplayEffect.cpp·GameplayModMagnitudeCalculation.cpp — 케이스 표는 dev-docs/local/test/gameplay-effect/qa-2026-12-02-custom-calculation.md.
     public static class CustomCalculationSelfCheck
     {
@@ -26,6 +27,10 @@ namespace Test.Editor
 
         private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
         private const BindingFlags NonPublicStatic = BindingFlags.Static | BindingFlags.NonPublic;
+
+        [NativeTag] private static readonly NativeGameplayTag SetByCallerTag = new("Test.CustomCalculation.SetByCaller");
+        [NativeTag] private static readonly NativeGameplayTag ActorTag = new("Test.CustomCalculation.Actor");
+        [NativeTag] private static readonly NativeGameplayTag SpecTag = new("Test.CustomCalculation.Spec");
 
         // ── 테스트용 계산 클래스 ──
 
@@ -93,6 +98,43 @@ namespace Test.Editor
             }
         }
 
+        private sealed class SetByCallerCalculation : GameplayModMagnitudeCalculation
+        {
+            public override float CalculateBaseMagnitude(GameplayEffectSpec spec)
+            {
+                return GetSetByCallerMagnitudeByTag(spec, SetByCallerTag.GetTag());
+            }
+        }
+
+        // 태그 헬퍼 6개가 각자 맞는 쪽 태그를 돌려주면 비트 하나씩 선다 — 전부 맞으면 63
+        private sealed class TagHelperCalculation : GameplayModMagnitudeCalculation
+        {
+            public override float CalculateBaseMagnitude(GameplayEffectSpec spec)
+            {
+                GameplayTag actorTag = ActorTag.GetTag();
+                GameplayTag specTag = SpecTag.GetTag();
+
+                int bits = 0;
+                bits |= HasOnly(GetSourceActorTags(spec), actorTag, specTag) ? 1 : 0;
+                bits |= HasOnly(GetSourceSpecTags(spec), specTag, actorTag) ? 2 : 0;
+                bits |= HasBoth(GetSourceAggregatedTags(spec), actorTag, specTag) ? 4 : 0;
+                bits |= HasOnly(GetTargetActorTags(spec), actorTag, specTag) ? 8 : 0;
+                bits |= HasOnly(GetTargetSpecTags(spec), specTag, actorTag) ? 16 : 0;
+                bits |= HasBoth(GetTargetAggregatedTags(spec), actorTag, specTag) ? 32 : 0;
+                return bits;
+            }
+
+            private static bool HasOnly(IReadOnlyGameplayTagContainer tags, GameplayTag expected, GameplayTag unexpected)
+            {
+                return tags.HasTagExact(expected) && !tags.HasTagExact(unexpected);
+            }
+
+            private static bool HasBoth(IReadOnlyGameplayTagContainer tags, GameplayTag first, GameplayTag second)
+            {
+                return tags.HasTagExact(first) && tags.HasTagExact(second);
+            }
+        }
+
         // 캡처 정의를 등록하지 않고 조회한다 — 정의 밖 조회의 진단 신호를 본다
         private sealed class UndeclaredCaptureCalculation : GameplayModMagnitudeCalculation
         {
@@ -150,6 +192,7 @@ namespace Test.Editor
                 RunClassNameChecks(asc, logs, Check);
                 RunCalculationModifierChecks(asc, Check);
                 RunInspectorOriginChecks(asc, Check);
+                RunHelperChecks(asc, logs, Check);
             }
             catch (Exception e)
             {
@@ -378,6 +421,60 @@ namespace Test.Editor
             string origin = (string)resolve.Invoke(null, new object[] { spec, SourceAttackLiveCalculation.AttackLive });
             check($"H-1 계산 클래스가 등록한 캡처의 공급원 = \"Modifier[0]\" (실제 \"{origin}\")", origin == "Modifier[0]");
             UnityEngine.Object.DestroyImmediate(ge);
+        }
+
+        // ── I. 계산 클래스 헬퍼 ──
+        private static void RunHelperChecks(AbilitySystemComponent asc, List<(LogType Type, string Message)> logs, Action<string, bool> check)
+        {
+            GameplayAttributeHandle speed = CharacterAttributeSet.SpeedAttribute;
+            asc.SetAttributeBaseValue(speed, 0f);
+
+            GameplayEffectAsset ge = MakeGameplayEffect(GameplayEffectType.Infinite, MakeCustomModifier(speed, typeof(SetByCallerCalculation)));
+            GameplayEffectSpec spec = asc.MakeOutgoingSpec(ge);
+            spec.SetSetByCallerMagnitude(SetByCallerTag.GetTag(), 7f);
+            logs.Clear();
+            ActiveGameplayEffectHandle handle = asc.ApplyGameplayEffectSpecToSelf(spec);
+            check($"I-1 SetByCaller 7 → Speed 7, 경고 0 ({Describe(logs)})", Approx(asc.GetAttributeCurrentValue(speed), 7f) && logs.Count == 0);
+            asc.RemoveActiveGameplayEffect(handle);
+
+            logs.Clear();
+            handle = asc.ApplyGameplayEffectToSelf(ge);
+            int missingErrors = logs.FindAll(l => l.Type == LogType.Error && l.Message.StartsWith("[GESpec]") && l.Message.Contains("SetByCaller")).Count;
+            check($"I-2 SetByCaller 값 없음 → Speed 0, SetByCaller 에러 남김 (에러 {missingErrors})", Approx(asc.GetAttributeCurrentValue(speed), 0f) && missingErrors > 0);
+            asc.RemoveActiveGameplayEffect(handle);
+            UnityEngine.Object.DestroyImmediate(ge);
+
+            GameplayTag actorTag = ActorTag.GetTag();
+            GameplayTag specTag = SpecTag.GetTag();
+            asc.AddLooseGameplayTag(actorTag);
+            ge = MakeGameplayEffect(GameplayEffectType.Instant, MakeCustomModifier(speed, typeof(TagHelperCalculation)));
+            spec = asc.MakeOutgoingSpec(ge);
+            TagContainerAggregator capturedSourceTags = spec.CapturedSourceTags;
+            TagContainerAggregator capturedTargetTags = spec.CapturedTargetTags;
+            GameplayTagContainer sourceSpecTags = capturedSourceTags.GetSpecTags();
+            GameplayTagContainer targetSpecTags = capturedTargetTags.GetSpecTags();
+            sourceSpecTags.AddTag(specTag);
+            targetSpecTags.AddTag(specTag);
+            asc.ApplyGameplayEffectSpecToSelf(spec);
+            float bits = asc.GetAttributeBaseValue(speed);
+            check($"I-3 액터 태그(ASC 소유)·Spec 태그를 헬퍼 6개가 맞는 쪽에서 돌려줌 → 63 (실제 {bits})", Approx(bits, 63f));
+            asc.RemoveLooseGameplayTag(actorTag);
+            asc.SetAttributeBaseValue(speed, 0f);
+
+            capturedSourceTags.GetAggregatedTags();
+            capturedSourceTags.GetReadOnlyActorTags();
+            capturedSourceTags.GetReadOnlySpecTags();
+            bool validAfterReadOnly = IsAggregatedCacheValid(capturedSourceTags);
+            capturedSourceTags.GetActorTags();
+            bool validAfterMutable = IsAggregatedCacheValid(capturedSourceTags);
+            check("I-4 읽기 전용 getter는 합친 태그 캐시를 유지, 수정 getter는 무효화", validAfterReadOnly && !validAfterMutable);
+            UnityEngine.Object.DestroyImmediate(ge);
+        }
+
+        private static bool IsAggregatedCacheValid(TagContainerAggregator aggregator)
+        {
+            FieldInfo field = typeof(TagContainerAggregator).GetField("_cacheIsValid", NonPublicInstance);
+            return field != null && (bool)field.GetValue(aggregator);
         }
 
         private static AggregatorEvaluateParameters MakeEvaluationParameters(GameplayEffectSpec spec)
