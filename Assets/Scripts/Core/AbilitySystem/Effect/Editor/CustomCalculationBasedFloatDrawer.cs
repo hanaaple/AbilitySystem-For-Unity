@@ -33,7 +33,7 @@ namespace Core.AbilitySystem.Effect.Editor
             SerializedProperty calculationClass = property.FindPropertyRelative(CalculationClassName);
             SerializedProperty coefficient = property.FindPropertyRelative(CoefficientName);
 
-            string aqn = calculationClass.stringValue;
+            string aqn = SubclassOfDrawer.GetTypeNameProperty(calculationClass).stringValue;
             Type type = SubclassTypeUtility.Resolve(aqn);
             string classLabel = type != null
                 ? ObjectNames.NicifyVariableName(type.Name)

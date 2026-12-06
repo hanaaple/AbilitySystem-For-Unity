@@ -1,4 +1,3 @@
-using System;
 using Core.AbilitySystem.Effect;
 using UnityEngine;
 
@@ -8,19 +7,13 @@ namespace Game.Character
     {
         private const float SpeedBonus = 10f;
 
-        public static readonly GameplayEffectAttributeCaptureDefinition[] CaptureDefinitions =
+        public static readonly GameplayEffectAttributeCaptureDefinition HealthDef = new(CharacterAttributeSet.HealthAttribute, AttributeCaptureSource.Target, true);
+        public static readonly GameplayEffectAttributeCaptureDefinition StaminaDef = new(CharacterAttributeSet.StaminaAttribute, AttributeCaptureSource.Source, false);
+
+        public SpeedBoostExecution()
         {
-            new GameplayEffectAttributeCaptureDefinition(CharacterAttributeSet.HealthAttribute, AttributeCaptureSource.Target, true),
-            new GameplayEffectAttributeCaptureDefinition(CharacterAttributeSet.StaminaAttribute, AttributeCaptureSource.Source, false)
-        };
-
-        private GameplayEffectAttributeCaptureDefinition _b = CaptureDefinitions[1];
-
-        private GameplayEffectAttributeCaptureDefinition A => CaptureDefinitions[0];
-
-        public override ReadOnlySpan<GameplayEffectAttributeCaptureDefinition> Defs()
-        {
-            return CaptureDefinitions;
+            RelevantAttributesToCapture.Add(HealthDef);
+            RelevantAttributesToCapture.Add(StaminaDef);
         }
 
         public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
@@ -32,8 +25,8 @@ namespace Game.Character
             var evaluationParameters = new AggregatorEvaluateParameters(capturedSourceTags.GetAggregatedTags(), capturedTargetTags.GetAggregatedTags());
 
             float result;
-            parameters.AttemptCalculateCapturedAttributeMagnitude(A, evaluationParameters, out float health);
-            parameters.AttemptCalculateCapturedAttributeMagnitude(_b, evaluationParameters, out float stamina);
+            parameters.AttemptCalculateCapturedAttributeMagnitude(HealthDef, evaluationParameters, out float health);
+            parameters.AttemptCalculateCapturedAttributeMagnitude(StaminaDef, evaluationParameters, out float stamina);
 
             result = health + stamina;
             result = result * 0.01f + SpeedBonus;

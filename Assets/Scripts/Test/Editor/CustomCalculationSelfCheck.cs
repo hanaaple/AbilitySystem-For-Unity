@@ -5,6 +5,7 @@ using Core.AbilitySystem;
 using Core.AbilitySystem.Attribute;
 using Core.AbilitySystem.Editor;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using Core.Common.Curve;
 using Game.Character;
 using UnityEditor;
@@ -307,7 +308,7 @@ namespace Test.Editor
             GameplayModifier missingModifier = MakeCustomModifier(speed, "NoSuch.Calculation, NoSuchAssembly");
             ge = MakeGameplayEffect(GameplayEffectType.Infinite, missingModifier);
             handle = asc.ApplyGameplayEffectToSelf(ge);
-            bool nameInWarning = logs.Exists(l => l.Message.StartsWith("[CustomCalculation]") && l.Message.Contains("NoSuch.Calculation"));
+            bool nameInWarning = logs.Exists(l => IsResolveWarning(l) && l.Message.Contains("NoSuch.Calculation"));
             check($"D-2 없는 타입 → Speed 0, 해석 경고 1(이름 포함), Spec 계산 실패 경고 (로그 {Describe(logs)})", Approx(asc.GetAttributeCurrentValue(speed), 0f) && CountResolveWarnings(logs) == 1 && nameInWarning && CountSpecFailures(logs) >= 1);
 
             logs.Clear();
@@ -319,7 +320,7 @@ namespace Test.Editor
             logs.Clear();
             ge = MakeGameplayEffect(GameplayEffectType.Infinite, MakeCustomModifier(speed, typeof(GameplayModMagnitudeCalculation).AssemblyQualifiedName), MakeCustomModifier(speed, typeof(CharacterAttributeSet).AssemblyQualifiedName));
             handle = asc.ApplyGameplayEffectToSelf(ge);
-            check($"D-3 추상 베이스 / 계산 클래스가 아닌 타입 → Speed 0, 해석 경고 2 (로그 {Describe(logs)})", Approx(asc.GetAttributeCurrentValue(speed), 0f) && CountResolveWarnings(logs) == 2);
+            check($"D-3 추상 베이스(해석은 되나 인스턴스 불가) / 계산 클래스가 아닌 타입 → Speed 0, 해석 경고 1(아닌 타입만), Spec 계산 실패 경고 2 (로그 {Describe(logs)})", Approx(asc.GetAttributeCurrentValue(speed), 0f) && CountResolveWarnings(logs) == 1 && CountSpecFailures(logs) == 2);
             asc.RemoveActiveGameplayEffect(handle);
             UnityEngine.Object.DestroyImmediate(ge);
 
@@ -330,7 +331,7 @@ namespace Test.Editor
             bool before = Approx(asc.GetAttributeCurrentValue(speed), 10f);
             asc.RemoveActiveGameplayEffect(handle);
             CustomCalculationBasedFloat custom = GetCustomMagnitude(modifier);
-            SetPrivateField(custom, "_calculationClass", typeof(ConstantTwentyCalculation).AssemblyQualifiedName);
+            SetPrivateField(custom, "_calculationClass", new SubclassOf<GameplayModMagnitudeCalculation>(typeof(ConstantTwentyCalculation).AssemblyQualifiedName));
             handle = asc.ApplyGameplayEffectToSelf(ge);
             check("D-5 같은 데이터의 계산 클래스 이름을 바꿈 → 10에서 새 클래스 값 20", before && Approx(asc.GetAttributeCurrentValue(speed), 20f));
             asc.RemoveActiveGameplayEffect(handle);
@@ -349,12 +350,12 @@ namespace Test.Editor
 
             // Stamina 캡처에 AddBase(Attack × 2 = 40) → (100 + 90) × 0.01 + 10 = 11.9
             var scopedModifier = new GameplayEffectExecutionScopedModifierInfo();
-            SetPrivateField(scopedModifier, "_capturedAttribute", SpeedBoostExecution.CaptureDefinitions[1]);
+            SetPrivateField(scopedModifier, "_capturedAttribute", SpeedBoostExecution.StaminaDef);
             SetPrivateField(scopedModifier, "_modifierOp", GameplayModifierOperation.AddBase);
             SetPrivateField(scopedModifier, "_modifierMagnitude", MakeCustomMagnitude(typeof(SourceAttackLiveCalculation).AssemblyQualifiedName, new ScalableFloat(1f), new ScalableFloat(0f), new ScalableFloat(0f), default));
 
             var executionDefinition = new GameplayEffectExecutionDefinition();
-            SetPrivateField(executionDefinition, "_calculationClass", typeof(SpeedBoostExecution).AssemblyQualifiedName);
+            SetPrivateField(executionDefinition, "_calculationClass", new SubclassOf<GameplayEffectExecution>(typeof(SpeedBoostExecution).AssemblyQualifiedName));
             SetPrivateField(executionDefinition, "_calculationModifiers", new List<GameplayEffectExecutionScopedModifierInfo> { scopedModifier });
 
             GameplayEffectAsset ge = MakeGameplayEffect(GameplayEffectType.Instant);
@@ -393,7 +394,13 @@ namespace Test.Editor
 
         private static int CountResolveWarnings(List<(LogType Type, string Message)> logs)
         {
-            return logs.FindAll(l => l.Type == LogType.Warning && l.Message.StartsWith("[CustomCalculation]")).Count;
+            return logs.FindAll(IsResolveWarning).Count;
+        }
+
+        // 계산 클래스 해석 경고(SubclassOf) — 정의를 만들 때(역직렬화·생성) 한 번, 해석할 기반 타입 이름이 붙는다
+        private static bool IsResolveWarning((LogType Type, string Message) log)
+        {
+            return log.Type == LogType.Warning && log.Message.StartsWith($"[{nameof(GameplayModMagnitudeCalculation)}]") && log.Message.Contains("클래스 해석 실패");
         }
 
         private static string Describe(List<(LogType Type, string Message)> logs)
@@ -456,7 +463,7 @@ namespace Test.Editor
         private static GameplayEffectModifierMagnitude MakeCustomMagnitude(string calculationClassName, ScalableFloat coefficient, ScalableFloat pre, ScalableFloat post, CurveTableRowHandle finalLookupCurve)
         {
             var custom = new CustomCalculationBasedFloat();
-            SetPrivateField(custom, "_calculationClass", calculationClassName);
+            SetPrivateField(custom, "_calculationClass", new SubclassOf<GameplayModMagnitudeCalculation>(calculationClassName));
             SetPrivateField(custom, "_coefficient", coefficient);
             SetPrivateField(custom, "_preMultiplyAdditive", pre);
             SetPrivateField(custom, "_postMultiplyAdditive", post);

@@ -31,8 +31,8 @@ MonoBehaviour:
   stackPeriodResetPolicy: 0
   modifiers: []
   executions:
-  - calculationClass: Game.Character.DamageExecution, Game, Version=0.0.0.0,
-      Culture=neutral, PublicKeyToken=null
+  - _calculationClass:
+      _typeName: Game.Character.DamageExecution, Game, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
     calculationModifiers:
     - capturedAttribute:
         captureSource: 0

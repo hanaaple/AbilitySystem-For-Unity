@@ -9,7 +9,7 @@ namespace Core.AbilitySystem.Abilities.Editor
 {
     /// <summary>
     /// GA 정의 에셋 인스펙터 — 원형의 필드를 선언한 클래스별 상자로 나눠, 모든 어빌리티가 공유하는 <see cref="GameplayAbility"/> 필드와 하위 클래스가 더한 필드를 구분해 보여 준다.
-    /// 타입 선택기는 범용 <see cref="SubclassSelectorDrawer.DrawManagedReferenceSelector"/>를 그대로 쓴다 — 나누는 정책은 GA 전용이라 범용 드로어에 두지 않는다.
+    /// 타입 선택기는 범용 <see cref="SerializeReferenceSelectorDrawer.DrawSelector"/>를 그대로 쓴다 — 나누는 정책은 GA 전용이라 범용 드로어에 두지 않는다.
     /// </summary>
     [CustomEditor(typeof(GameplayAbilityAsset))]
     public sealed class GameplayAbilityAssetEditor : UnityEditor.Editor
@@ -31,7 +31,7 @@ namespace Core.AbilitySystem.Abilities.Editor
 
             SerializedProperty template = serializedObject.FindProperty("_abilityTemplate");
             Rect selectorRect = EditorGUILayout.GetControlRect();
-            SubclassSelectorDrawer.DrawManagedReferenceSelector(selectorRect, template, typeof(GameplayAbility), null, new GUIContent(template.displayName, template.tooltip));
+            SerializeReferenceSelectorDrawer.DrawSelector(selectorRect, template, typeof(GameplayAbility), null, new GUIContent(template.displayName, template.tooltip));
 
             if (template.managedReferenceValue is GameplayAbility ability)
             {

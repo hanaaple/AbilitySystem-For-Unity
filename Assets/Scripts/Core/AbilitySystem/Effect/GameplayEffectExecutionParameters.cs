@@ -34,7 +34,7 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
-        /// 캡처된 어트리뷰트의 CurrentValue를 조회한다. <paramref name="captureDefinition"/>은 이 Execution이 <see cref="GameplayEffectExecution.Defs"/>로 선언한 것과 값이 같아야 매치. 미캡처·무효면 false.
+        /// 캡처된 어트리뷰트의 CurrentValue를 조회한다. <paramref name="captureDefinition"/>은 이 Execution이 <see cref="GameplayEffectCalculation.GetAttributeCaptureDefinitions"/>로 선언한 것과 값이 같아야 매치. 미캡처·무효면 false.
         /// 캡처한 어트리뷰트의 mod 자격은 <paramref name="evaluationParameters"/>의 태그로 판정한다 — 보통 <see cref="Spec"/>의 CapturedSourceTags·CapturedTargetTags 합친 태그를 넘긴다.
         /// </summary>
         /// <remarks>UE: FGameplayEffectCustomExecutionParameters::AttemptCalculateCapturedAttributeMagnitude</remarks>
