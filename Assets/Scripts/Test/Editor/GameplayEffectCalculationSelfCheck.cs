@@ -6,6 +6,7 @@ using Core.AbilitySystem.Attribute;
 using Core.AbilitySystem.Editor;
 using Core.AbilitySystem.Effect;
 using Core.AbilitySystem.Effect.Editor;
+using Core.Common;
 using Game.Character;
 using UnityEditor;
 using UnityEngine;
@@ -203,7 +204,7 @@ namespace Test.Editor
             GameplayEffectExecutionDefinition executionDefinition = MakeExecution(typeof(CountingExecution).AssemblyQualifiedName);
             ge = MakeGameplayEffect(executionDefinition);
             Type before = executionDefinition.CalculationClass;
-            SetPrivateField(executionDefinition, "_calculationClass", typeof(SecondExecution).AssemblyQualifiedName);
+            SetPrivateField(executionDefinition, "_calculationClass", new SubclassOf<GameplayEffectExecution>(typeof(SecondExecution).AssemblyQualifiedName));
             Type after = executionDefinition.CalculationClass;
             asc.ApplyGameplayEffectSpecToSelf(asc.MakeOutgoingSpec(ge, default, 1f));
             check($"I-7 같은 정의의 계산 클래스 이름을 바꿈 → Counting에서 Second로 다시 해석, 새 클래스가 실행 Speed 100 (실제 {asc.GetAttributeBaseValue(speed)})", before == typeof(CountingExecution) && after == typeof(SecondExecution) && Approx(asc.GetAttributeBaseValue(speed), 100f));
@@ -273,7 +274,7 @@ namespace Test.Editor
             return captureSpec.IsValid;
         }
 
-        // 계산 클래스 해석 경고(SubclassTypeCache) — 정의마다 한 번
+        // 계산 클래스 해석 경고(SubclassOf) — 정의를 만들 때(역직렬화·생성) 한 번
         private static bool IsResolveWarning((LogType Type, string Message) log)
         {
             return log.Type == LogType.Warning && log.Message.StartsWith($"[{nameof(GameplayEffectExecution)}]") && log.Message.Contains("클래스 해석 실패");
@@ -293,7 +294,7 @@ namespace Test.Editor
         private static GameplayEffectExecutionDefinition MakeExecution(string calculationClassName)
         {
             var executionDefinition = new GameplayEffectExecutionDefinition();
-            SetPrivateField(executionDefinition, "_calculationClass", calculationClassName);
+            SetPrivateField(executionDefinition, "_calculationClass", new SubclassOf<GameplayEffectExecution>(calculationClassName));
             return executionDefinition;
         }
 
@@ -320,7 +321,7 @@ namespace Test.Editor
         private static GameplayModifier MakeCustomModifier(GameplayAttributeHandle target, string calculationClassName)
         {
             var custom = new CustomCalculationBasedFloat();
-            SetPrivateField(custom, "_calculationClass", calculationClassName);
+            SetPrivateField(custom, "_calculationClass", new SubclassOf<GameplayModMagnitudeCalculation>(calculationClassName));
 
             object magnitudeBoxed = GameplayEffectModifierMagnitude.CreateDefault();
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.CustomCalculationClass);

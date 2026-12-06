@@ -321,7 +321,8 @@ namespace Core.AbilitySystem.Effect.Editor
             for (int i = 0; i < _executions.arraySize; i++)
             {
                 SerializedProperty executionDefinition = _executions.GetArrayElementAtIndex(i);
-                string aqn = executionDefinition.FindPropertyRelative(CalculationClassPropertyName).stringValue;
+                SerializedProperty calculationClass = executionDefinition.FindPropertyRelative(CalculationClassPropertyName);
+                string aqn = SubclassOfDrawer.GetTypeNameProperty(calculationClass).stringValue;
                 if (!string.IsNullOrEmpty(aqn))
                 {
                     used.Add(aqn);
@@ -336,7 +337,8 @@ namespace Core.AbilitySystem.Effect.Editor
         private static void AddExecution(SerializedProperty element, Type type)
         {
             element.boxedValue = new GameplayEffectExecutionDefinition();
-            element.FindPropertyRelative(CalculationClassPropertyName).stringValue = type.AssemblyQualifiedName;
+            SerializedProperty calculationClass = element.FindPropertyRelative(CalculationClassPropertyName);
+            SubclassOfDrawer.GetTypeNameProperty(calculationClass).stringValue = type.AssemblyQualifiedName;
             element.isExpanded = true;
             SerializedProperty calculationModifiers = element.FindPropertyRelative(CalculationModifiersPropertyName);
             calculationModifiers.isExpanded = true;
@@ -388,7 +390,7 @@ namespace Core.AbilitySystem.Effect.Editor
         private static float LayoutCalculationModifiers(Rect rect, float y, SerializedProperty calculationClass, SerializedProperty calculationModifiers, bool draw)
         {
             float lineH = EditorGUIUtility.singleLineHeight;
-            IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions = GetCaptureDefinitions(calculationClass.stringValue);
+            IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions = GetCaptureDefinitions(SubclassOfDrawer.GetTypeNameProperty(calculationClass).stringValue);
 
             if (draw)
             {
@@ -526,7 +528,7 @@ namespace Core.AbilitySystem.Effect.Editor
         // Backing Data 후보 — Execution 계산 클래스의 공유 인스턴스가 선언한 캡처. 클래스가 없거나 Execution이 아니면 빈 목록.
         private static IReadOnlyList<GameplayEffectAttributeCaptureDefinition> GetCaptureDefinitions(string calculationClassName)
         {
-            Type type = SubclassTypeUtility.ResolveConcreteSubclass<GameplayEffectExecution>(calculationClassName);
+            Type type = SubclassTypeUtility.Resolve(calculationClassName);
             var execution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(type);
             if (execution == null)
             {
@@ -622,7 +624,8 @@ namespace Core.AbilitySystem.Effect.Editor
             if (draw)
             {
                 float classY = y;
-                WithLabelWidth(LabelWidth, () => SubclassSelectorDrawer.DrawManagedReferenceSelector(new Rect(rect.x, classY, rect.width, lineH), component, typeof(GameplayEffectComponent), usedByOthers, new GUIContent("Component Class")));
+                var filter = new SubclassFilterAttribute { ExcludedTypes = usedByOthers?.ToArray() };
+                WithLabelWidth(LabelWidth, () => SerializeReferenceSelectorDrawer.DrawSelector(new Rect(rect.x, classY, rect.width, lineH), component, typeof(GameplayEffectComponent), filter, new GUIContent("Component Class")));
             }
 
             y += lineH;
@@ -763,7 +766,8 @@ namespace Core.AbilitySystem.Effect.Editor
 
         private static string GetExecutionSummary(SerializedProperty calculationClass, SerializedProperty calculationModifiers)
         {
-            Type type = SubclassTypeUtility.Resolve(calculationClass.stringValue);
+            SerializedProperty typeName = SubclassOfDrawer.GetTypeNameProperty(calculationClass);
+            Type type = SubclassTypeUtility.Resolve(typeName.stringValue);
             string classLabel = type != null ? ObjectNames.NicifyVariableName(type.Name) : "(Calculation Class 미지정)";
             return $"{classLabel}{SummarySeparator}Calculation Modifiers {calculationModifiers.arraySize}";
         }

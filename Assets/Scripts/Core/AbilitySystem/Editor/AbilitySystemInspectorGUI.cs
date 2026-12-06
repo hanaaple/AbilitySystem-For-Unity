@@ -257,13 +257,13 @@ namespace Core.AbilitySystem.Editor
             EditorGUILayout.LabelField("Executions", EditorStyles.miniLabel);
             EditorGUI.indentLevel++;
 
-            // 계산 클래스를 해석하지 못한 Execution은 실행되지 않으므로 목록에서도 뺀다
+            // 계산 클래스를 해석하지 못했거나 추상인 Execution은 공유 인스턴스가 없어 실행되지 않으므로 목록에서도 뺀다
             bool anyExecution = false;
             GameplayEffectAsset definition = spec.Definition;
             foreach (GameplayEffectExecutionDefinition executionDefinition in definition.Executions)
             {
                 Type calculationClass = executionDefinition.CalculationClass;
-                if (calculationClass != null)
+                if (GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(calculationClass) != null)
                 {
                     DrawExecutionRow(calculationClass);
                     anyExecution = true;

@@ -78,7 +78,8 @@ namespace Core.AbilitySystem.Effect
 
                     case MagnitudeCalculationType.CustomCalculationClass:
                     {
-                        if (GetCustomMagnitudeCalculationClass() != null)
+                        // 클래스가 없거나 추상이면 공유 인스턴스를 만들 수 없어 계산하지 못한다
+                        if (GameplayEffectCalculation.GetDefaultObject<GameplayModMagnitudeCalculation>(GetCustomMagnitudeCalculationClass()) != null)
                         {
                             outCalculatedMagnitude = _customMagnitude.CalculateMagnitude(spec);
                         }

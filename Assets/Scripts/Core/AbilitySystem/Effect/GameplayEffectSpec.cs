@@ -266,7 +266,7 @@ namespace Core.AbilitySystem.Effect
                     // 빈칸은 UE처럼 조용히 건너뛴다. 해석 실패 경고는 정의마다 한 번(어느 클래스인지)이라, 어느 GE인지는 여기서 남긴다
                     if (executionDefinition.HasCalculationClassName)
                     {
-                        Debug.LogWarning($"[GESpec] '{Definition.name}'의 {i}번 Execution은 계산 클래스가 해석되지 않아 실행하지 않는다.");
+                        Debug.LogWarning($"[GESpec] '{Definition.name}'의 {i}번 Execution은 계산 클래스가 해석되지 않았거나 추상이라 실행하지 않는다.");
                     }
 
                     continue;
