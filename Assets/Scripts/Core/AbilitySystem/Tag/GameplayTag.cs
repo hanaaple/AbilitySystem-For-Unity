@@ -12,7 +12,7 @@ namespace Core.AbilitySystem.Tag
     {
         /// <summary>빈 태그(이름 없음). 루트 센티널처럼 태그가 없음을 나타낼 때 돌려준다.</summary>
         /// <remarks>UE: FGameplayTag::EmptyTag</remarks>
-        public static readonly GameplayTag EmptyTag = default;
+        public static readonly GameplayTag EmptyTag = new GameplayTag(new InternedName(""));
 
         // 에디터 드로어가 직렬화 경로 "_name._name"(이 필드 → InternedName._name)으로 읽고 쓴다. 이름을 바꾸면 GameplayTagPropertyHandle도 바꿔야 한다.
         [SerializeField] [FormerlySerializedAs("name")] private InternedName _name;
@@ -249,7 +249,7 @@ namespace Core.AbilitySystem.Tag
         }
 
         // 등록 여부를 확인하지 않는 생성 통로라 매니저(트리 구성·조회)만 쓴다.
-        // 지금은 단일 어셈블리라 internal이 실제로 막지 못하며, AbilitySystem asmdef 분리 시 접근 제한이 실효를 갖는다.
+        // internal이 막는 경계는 Core 어셈블리 밖이다. Core 안에서는 위 약속에 기댄다.
         internal static GameplayTag Create(InternedName tagName)
         {
             return new GameplayTag(tagName);
