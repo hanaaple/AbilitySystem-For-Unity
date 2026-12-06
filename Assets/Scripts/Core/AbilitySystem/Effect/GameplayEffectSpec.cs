@@ -1,7 +1,5 @@
-using System;
 using System.Collections.Generic;
 using Core.AbilitySystem.Tag;
-using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Effect
@@ -31,12 +29,6 @@ namespace Core.AbilitySystem.Effect
         // 배열로 노출 — 라이브 재평가 시 슬롯 magnitude를 제자리 갱신해야 하는데 List·IReadOnlyList 인덱서는 값 타입 복사본을 돌려줘 안 먹는다. 배열 교체는 private set으로 막아 평행 인덱스를 지킨다.
         public GameplayModifierSpec[] Modifiers { get; private set; }
 
-        /// <summary>정의에 적힌 AQN을 resolve해 만든 Execution 인스턴스들. 실패한 항목은 경고 후 제외.</summary>
-        public IReadOnlyList<GameplayEffectExecution> Executions { get; private set; }
-
-        /// <summary><see cref="Executions"/>와 평행한 Execution 정의(ExecutionDefinitions[i] ↔ Executions[i]). 실행 때 정의의 Calculation Modifier를 읽는다.</summary>
-        public IReadOnlyList<GameplayEffectExecutionDefinition> ExecutionDefinitions { get; private set; }
-
         /// <summary>이 GE 계산(AttributeBased·CustomCalculationClass·Execution)이 참조하는 캡처 어트리뷰트 묶음. 생성 시 Source, 적용 시 Target을 캡처.</summary>
         public GameplayEffectAttributeCaptureSpecContainer CapturedRelevantAttributes { get; private set; }
 
@@ -61,8 +53,8 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
-        /// 적용 시점에 대상별로 복제하는 복사 생성자 — <see cref="Initialize"/>를 재실행하지 않고(Source 재캡처·execution 재resolve 없음) 상태만 옮긴다.
-        /// 복사 심도: Definition·Executions는 공유(불변/무상태), Context·Level·Duration은 값 복사, Modifiers는 배열 값 복사(struct 슬롯이라 독립),
+        /// 적용 시점에 대상별로 복제하는 복사 생성자 — <see cref="Initialize"/>를 재실행하지 않고(Source 재캡처 없음) 상태만 옮긴다.
+        /// 복사 심도: Definition은 공유(불변), Context·Level·Duration은 값 복사, Modifiers는 배열 값 복사(struct 슬롯이라 독립),
         /// CapturedRelevantAttributes·CapturedSourceTags·CapturedTargetTags·SetByCaller 값은 깊은 복사 — 대상별 target 캡처와 활성 GE의 SetByCaller 갱신이 서로 덮어쓰지 않게.
         /// </summary>
         private GameplayEffectSpec(GameplayEffectSpec other)
@@ -76,8 +68,6 @@ namespace Core.AbilitySystem.Effect
 
             // struct 슬롯 배열이라 Clone()=값 복사=독립. magnitude는 target 캡처 후 CalculateModifierMagnitudes가 다시 채운다.
             Modifiers = (GameplayModifierSpec[])other.Modifiers.Clone();
-            Executions = other.Executions;
-            ExecutionDefinitions = other.ExecutionDefinitions;
             CapturedRelevantAttributes = other.CapturedRelevantAttributes.Clone();
             CapturedSourceTags = new TagContainerAggregator(other.CapturedSourceTags);
             CapturedTargetTags = new TagContainerAggregator(other.CapturedTargetTags);
@@ -215,11 +205,9 @@ namespace Core.AbilitySystem.Effect
             return CapturedRelevantAttributes.HasValidCapturedAttributes(reqCaptureDefs);
         }
 
-        /// <summary>멤버 세팅 후 초기화 — Modifier·Execution 변환과 어트리뷰트 캡처. 생성자가 확정한 Definition·Context·Level에 의존.</summary>
+        /// <summary>멤버 세팅 후 초기화 — Modifier 슬롯 준비와 어트리뷰트 캡처. 생성자가 확정한 Definition·Context·Level에 의존.</summary>
         private void Initialize()
         {
-            Executions = ResolveExecutions(Definition, out IReadOnlyList<GameplayEffectExecutionDefinition> executionDefinitions);
-            ExecutionDefinitions = executionDefinitions;
             BuildModifierSpecs();
 
             // 캡처: 필요한 캡처 정의를 컨테이너에 모으고 Source를 즉시 캡처. Target은 아직 미정이라 적용 시점에 캡처한다.
@@ -253,7 +241,7 @@ namespace Core.AbilitySystem.Effect
 
         /// <summary>
         /// 이 GE 계산이 필요로 하는 캡처 정의를 컨테이너에 등록한다 — ① modifier magnitude가 쓰는 캡처(AttributeBased의 backing·계산 클래스의 캡처),
-        /// ② 각 Execution이 선언한 캡처(<see cref="GameplayEffectExecution.Defs"/>), ③ Calculation Modifier magnitude가 쓰는 캡처.
+        /// ② 각 Execution 계산 클래스가 선언한 캡처, ③ Calculation Modifier magnitude가 쓰는 캡처. 계산 클래스를 해석하지 못한 Execution은 실행되지 않으므로 ②③ 모두 건너뛴다.
         /// </summary>
         /// <remarks>UE: FGameplayEffectSpec::SetupAttributeCaptureDefinitions</remarks>
         private void SetupAttributeCaptureDefinitions()
@@ -268,18 +256,29 @@ namespace Core.AbilitySystem.Effect
                 }
             }
 
-            // ② 각 Execution이 선언한 캡처 정의(GameplayEffectExecution.Defs).
-            foreach (GameplayEffectExecution execution in Executions)
+            IReadOnlyList<GameplayEffectExecutionDefinition> executionDefinitions = Definition.Executions;
+            for (int i = 0; i < executionDefinitions.Count; i++)
             {
-                foreach (GameplayEffectAttributeCaptureDefinition definition in execution.Defs())
+                GameplayEffectExecutionDefinition executionDefinition = executionDefinitions[i];
+                var execution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(executionDefinition.CalculationClass);
+                if (execution == null)
+                {
+                    // 빈칸은 UE처럼 조용히 건너뛴다. 해석 실패 경고는 정의마다 한 번(어느 클래스인지)이라, 어느 GE인지는 여기서 남긴다
+                    if (executionDefinition.HasCalculationClassName)
+                    {
+                        Debug.LogWarning($"[GESpec] '{Definition.name}'의 {i}번 Execution은 계산 클래스가 해석되지 않아 실행하지 않는다.");
+                    }
+
+                    continue;
+                }
+
+                // ② Execution 계산 클래스가 선언한 캡처 정의.
+                foreach (GameplayEffectAttributeCaptureDefinition definition in execution.GetAttributeCaptureDefinitions())
                 {
                     CapturedRelevantAttributes.AddCaptureDefinition(definition);
                 }
-            }
 
-            // ③ Calculation Modifier magnitude가 쓰는 캡처 정의.
-            foreach (GameplayEffectExecutionDefinition executionDefinition in ExecutionDefinitions)
-            {
+                // ③ Calculation Modifier magnitude가 쓰는 캡처 정의.
                 foreach (GameplayEffectExecutionScopedModifierInfo scopedModifier in executionDefinition.CalculationModifiers)
                 {
                     GameplayEffectModifierMagnitude modifierMagnitude = scopedModifier.ModifierMagnitude;
@@ -297,42 +296,6 @@ namespace Core.AbilitySystem.Effect
         {
             RecaptureSourceActorTags();
             CapturedRelevantAttributes.CaptureAttributes(Context.GetInstigator(), AttributeCaptureSource.Source);
-        }
-
-        /// <summary>Execution 정의의 계산 클래스(AQN)를 Execution 인스턴스 목록으로 변환한다. resolve 실패는 경고 후 건너뛴다.</summary>
-        /// <param name="outResolvedDefinitions">반환 목록과 평행한, resolve에 성공한 정의들.</param>
-        private static IReadOnlyList<GameplayEffectExecution> ResolveExecutions(GameplayEffectAsset definition, out IReadOnlyList<GameplayEffectExecutionDefinition> outResolvedDefinitions)
-        {
-            IReadOnlyList<GameplayEffectExecutionDefinition> executionDefinitions = definition.Executions;
-            if (executionDefinitions == null || executionDefinitions.Count == 0)
-            {
-                outResolvedDefinitions = Array.Empty<GameplayEffectExecutionDefinition>();
-                return Array.Empty<GameplayEffectExecution>();
-            }
-
-            var executions = new List<GameplayEffectExecution>(executionDefinitions.Count);
-            var resolvedDefinitions = new List<GameplayEffectExecutionDefinition>(executionDefinitions.Count);
-            foreach (GameplayEffectExecutionDefinition executionDefinition in executionDefinitions)
-            {
-                string typeName = executionDefinition?.CalculationClass;
-                if (string.IsNullOrEmpty(typeName))
-                {
-                    continue;
-                }
-
-                Type type = SubclassTypeUtility.ResolveConcreteSubclass<GameplayEffectExecution>(typeName);
-                if (type == null)
-                {
-                    Debug.LogWarning($"[GESpec] Execution 타입 해석 실패 — '{definition.name}' 의 '{typeName}'을 건너뜀.");
-                    continue;
-                }
-
-                executions.Add((GameplayEffectExecution)Activator.CreateInstance(type));
-                resolvedDefinitions.Add(executionDefinition);
-            }
-
-            outResolvedDefinitions = resolvedDefinitions;
-            return executions;
         }
 
         private static float EvaluatePeriod(GameplayEffectAsset definition, float level)

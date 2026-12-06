@@ -151,10 +151,9 @@ namespace Core.AbilitySystem.Effect
 
                 case MagnitudeCalculationType.CustomCalculationClass:
                 {
-                    Type calculationClass = GetCustomMagnitudeCalculationClass();
-                    if (calculationClass != null)
+                    var calculation = GameplayEffectCalculation.GetDefaultObject<GameplayModMagnitudeCalculation>(GetCustomMagnitudeCalculationClass());
+                    if (calculation != null)
                     {
-                        GameplayModMagnitudeCalculation calculation = (GameplayModMagnitudeCalculation)Activator.CreateInstance(calculationClass);
                         outCaptureDefinitions.AddRange(calculation.GetAttributeCaptureDefinitions());
                     }
 

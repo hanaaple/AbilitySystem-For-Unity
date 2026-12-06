@@ -307,7 +307,7 @@ namespace Test.Editor
             GameplayModifier missingModifier = MakeCustomModifier(speed, "NoSuch.Calculation, NoSuchAssembly");
             ge = MakeGameplayEffect(GameplayEffectType.Infinite, missingModifier);
             handle = asc.ApplyGameplayEffectToSelf(ge);
-            bool nameInWarning = logs.Exists(l => l.Message.StartsWith("[CustomCalculation]") && l.Message.Contains("NoSuch.Calculation"));
+            bool nameInWarning = logs.Exists(l => IsResolveWarning(l) && l.Message.Contains("NoSuch.Calculation"));
             check($"D-2 없는 타입 → Speed 0, 해석 경고 1(이름 포함), Spec 계산 실패 경고 (로그 {Describe(logs)})", Approx(asc.GetAttributeCurrentValue(speed), 0f) && CountResolveWarnings(logs) == 1 && nameInWarning && CountSpecFailures(logs) >= 1);
 
             logs.Clear();
@@ -349,7 +349,7 @@ namespace Test.Editor
 
             // Stamina 캡처에 AddBase(Attack × 2 = 40) → (100 + 90) × 0.01 + 10 = 11.9
             var scopedModifier = new GameplayEffectExecutionScopedModifierInfo();
-            SetPrivateField(scopedModifier, "_capturedAttribute", SpeedBoostExecution.CaptureDefinitions[1]);
+            SetPrivateField(scopedModifier, "_capturedAttribute", SpeedBoostExecution.StaminaDef);
             SetPrivateField(scopedModifier, "_modifierOp", GameplayModifierOperation.AddBase);
             SetPrivateField(scopedModifier, "_modifierMagnitude", MakeCustomMagnitude(typeof(SourceAttackLiveCalculation).AssemblyQualifiedName, new ScalableFloat(1f), new ScalableFloat(0f), new ScalableFloat(0f), default));
 
@@ -393,7 +393,13 @@ namespace Test.Editor
 
         private static int CountResolveWarnings(List<(LogType Type, string Message)> logs)
         {
-            return logs.FindAll(l => l.Type == LogType.Warning && l.Message.StartsWith("[CustomCalculation]")).Count;
+            return logs.FindAll(IsResolveWarning).Count;
+        }
+
+        // 계산 클래스 해석 경고(SubclassTypeCache) — 정의마다 한 번, 해석할 기반 타입 이름이 붙는다
+        private static bool IsResolveWarning((LogType Type, string Message) log)
+        {
+            return log.Type == LogType.Warning && log.Message.StartsWith($"[{nameof(GameplayModMagnitudeCalculation)}]") && log.Message.Contains("클래스 해석 실패");
         }
 
         private static string Describe(List<(LogType Type, string Message)> logs)

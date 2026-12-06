@@ -70,10 +70,10 @@ namespace Test.Editor
         // ── A. Backing Data 후보 ──
         private static void RunBackingDataChecks(Action<string, bool> check)
         {
-            GameplayEffectAttributeCaptureDefinition[] defs = GetCaptureDefinitions(typeof(SpeedBoostExecution).AssemblyQualifiedName);
-            check("A-1 SpeedBoostExecution의 후보 = Defs() 2개(순서·값 같음)", defs.Length == 2 && defs[0].Equals(SpeedBoostExecution.CaptureDefinitions[0]) && defs[1].Equals(SpeedBoostExecution.CaptureDefinitions[1]));
-            check("A-2 계산 클래스가 비었으면 후보 없음", GetCaptureDefinitions(string.Empty).Length == 0);
-            check("A-3 Execution이 아닌 타입이면 후보 없음", GetCaptureDefinitions(typeof(CharacterAttributeSet).AssemblyQualifiedName).Length == 0);
+            IReadOnlyList<GameplayEffectAttributeCaptureDefinition> defs = GetCaptureDefinitions(typeof(SpeedBoostExecution).AssemblyQualifiedName);
+            check("A-1 SpeedBoostExecution의 후보 = 생성자에서 등록한 캡처 2개(순서·값 같음)", defs.Count == 2 && defs[0].Equals(SpeedBoostExecution.HealthDef) && defs[1].Equals(SpeedBoostExecution.StaminaDef));
+            check("A-2 계산 클래스가 비었으면 후보 없음", GetCaptureDefinitions(string.Empty).Count == 0);
+            check("A-3 Execution이 아닌 타입이면 후보 없음", GetCaptureDefinitions(typeof(CharacterAttributeSet).AssemblyQualifiedName).Count == 0);
         }
 
         // ── B. 추가 시 기본값 ──
@@ -83,7 +83,7 @@ namespace Test.Editor
             SerializedProperty executions = so.FindProperty("_executions");
             SerializedProperty first = executions.GetArrayElementAtIndex(0);
             SerializedProperty calculationModifiers = first.FindPropertyRelative("_calculationModifiers");
-            GameplayEffectAttributeCaptureDefinition[] defs = GetCaptureDefinitions(typeof(SpeedBoostExecution).AssemblyQualifiedName);
+            IReadOnlyList<GameplayEffectAttributeCaptureDefinition> defs = GetCaptureDefinitions(typeof(SpeedBoostExecution).AssemblyQualifiedName);
 
             CallDrawer("AddScopedModifier", calculationModifiers, defs);
             SerializedProperty added = calculationModifiers.GetArrayElementAtIndex(0);
@@ -164,10 +164,10 @@ namespace Test.Editor
 
             GameplayEffectExecutionScopedModifierInfo first = modifiers[0];
             GameplayEffectModifierMagnitude firstMagnitude = first.ModifierMagnitude;
-            check("D-2 첫 칸: health(Target, Snapshot) · Multiply (Additive) · Scalable Float 25", first.CapturedAttribute.Equals(SpeedBoostExecution.CaptureDefinitions[0]) && first.ModifierOp == GameplayModifierOperation.MultiplyAdditive && firstMagnitude.MagnitudeCalculationType == MagnitudeCalculationType.ScalableFloat);
+            check("D-2 첫 칸: health(Target, Snapshot) · Multiply (Additive) · Scalable Float 25", first.CapturedAttribute.Equals(SpeedBoostExecution.HealthDef) && first.ModifierOp == GameplayModifierOperation.MultiplyAdditive && firstMagnitude.MagnitudeCalculationType == MagnitudeCalculationType.ScalableFloat);
 
             GameplayEffectExecutionScopedModifierInfo second = modifiers[1];
-            check("D-3 둘째 칸: stamina(Source) · Add (Base), 태그 조건 비어 있음", second.CapturedAttribute.Equals(SpeedBoostExecution.CaptureDefinitions[1]) && second.ModifierOp == GameplayModifierOperation.AddBase && second.SourceTags.IsEmpty() && second.TargetTags.IsEmpty());
+            check("D-3 둘째 칸: stamina(Source) · Add (Base), 태그 조건 비어 있음", second.CapturedAttribute.Equals(SpeedBoostExecution.StaminaDef) && second.ModifierOp == GameplayModifierOperation.AddBase && second.SourceTags.IsEmpty() && second.TargetTags.IsEmpty());
 
             var so = new SerializedObject(ge);
             SerializedProperty reloaded = so.FindProperty("_executions").GetArrayElementAtIndex(0).FindPropertyRelative("_calculationModifiers");
@@ -193,8 +193,13 @@ namespace Test.Editor
                     Stamina = new AttributeData(50f, 50f),
                 });
 
+                GameplayEffectExecutionDefinition executionDefinition = withModifiers.Executions[0];
+                var execution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(executionDefinition.CalculationClass);
+                var sharedExecution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(typeof(SpeedBoostExecution));
+                check("E-1 Calculation Modifier가 붙은 GE도 Execution 해석 정상(SpeedBoostExecution), 인스턴스는 타입당 하나", execution is SpeedBoostExecution && ReferenceEquals(execution, sharedExecution));
+
                 GameplayEffectSpec spec = asc.MakeOutgoingSpec(withModifiers);
-                check("E-1 Calculation Modifier가 붙은 GE도 Execution 해석 정상(SpeedBoostExecution 1개)", spec.Executions.Count == 1 && spec.Executions[0] is SpeedBoostExecution);
+                check("E-1b Spec이 Execution의 Source 캡처(stamina)를 등록해 생성 때 캡처한다", spec.HasValidCapturedAttributes(new[] { SpeedBoostExecution.StaminaDef }));
 
                 float speedWithout = ApplyAndReadSpeed(asc, source);
                 float speedWith = ApplyAndReadSpeed(asc, withModifiers);
@@ -240,9 +245,9 @@ namespace Test.Editor
             return (float)CallDrawer("LayoutExecutionElement", new Rect(0f, 0f, 400f, 0f), execution, false);
         }
 
-        private static GameplayEffectAttributeCaptureDefinition[] GetCaptureDefinitions(string calculationClassName)
+        private static IReadOnlyList<GameplayEffectAttributeCaptureDefinition> GetCaptureDefinitions(string calculationClassName)
         {
-            return (GameplayEffectAttributeCaptureDefinition[])CallDrawer("GetCaptureDefinitions", calculationClassName);
+            return (IReadOnlyList<GameplayEffectAttributeCaptureDefinition>)CallDrawer("GetCaptureDefinitions", calculationClassName);
         }
 
         private static object CallDrawer(string methodName, params object[] args)

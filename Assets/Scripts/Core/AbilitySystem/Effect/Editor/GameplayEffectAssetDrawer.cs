@@ -73,9 +73,6 @@ namespace Core.AbilitySystem.Effect.Editor
         // 반투명 회색 하나로 밝은·어두운 스킨 모두에서 경계가 보이게 한다
         private static readonly Color NestedOutlineColor = new(0.5f, 0.5f, 0.5f, 0.8f);
 
-        // Execution 클래스별 캡처 정의(Defs) 캐시. 타입이 키라 목록 순서가 바뀌어도 안전하다.
-        private static readonly Dictionary<Type, GameplayEffectAttributeCaptureDefinition[]> CaptureDefinitionsByExecution = new();
-
         private static readonly Dictionary<GameplayModifierOperation, string> OperationDisplayNames = new()
         {
             { GameplayModifierOperation.AddBase,          "Add (Base)"          },
@@ -391,7 +388,7 @@ namespace Core.AbilitySystem.Effect.Editor
         private static float LayoutCalculationModifiers(Rect rect, float y, SerializedProperty calculationClass, SerializedProperty calculationModifiers, bool draw)
         {
             float lineH = EditorGUIUtility.singleLineHeight;
-            GameplayEffectAttributeCaptureDefinition[] captureDefinitions = GetCaptureDefinitions(calculationClass.stringValue);
+            IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions = GetCaptureDefinitions(calculationClass.stringValue);
 
             if (draw)
             {
@@ -424,16 +421,16 @@ namespace Core.AbilitySystem.Effect.Editor
         }
 
         /// <returns>상자 높이(안 여백 포함).</returns>
-        private static float LayoutNestedBox(float x, float top, float width, float labelWidth, SerializedProperty calculationModifiers, GameplayEffectAttributeCaptureDefinition[] captureDefinitions, bool draw)
+        private static float LayoutNestedBox(float x, float top, float width, float labelWidth, SerializedProperty calculationModifiers, IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions, bool draw)
         {
             float lineH = EditorGUIUtility.singleLineHeight;
             float y = top + NestedPadY;
 
-            if (captureDefinitions.Length == 0 && calculationModifiers.arraySize == 0)
+            if (captureDefinitions.Count == 0 && calculationModifiers.arraySize == 0)
             {
                 if (draw)
                 {
-                    EditorGUI.LabelField(new Rect(x, y, width, lineH), "이 Execution은 캡처 정의(Defs)가 없어 걸 대상이 없다", EditorStyles.miniLabel);
+                    EditorGUI.LabelField(new Rect(x, y, width, lineH), "이 Execution은 캡처 정의가 없어 걸 대상이 없다", EditorStyles.miniLabel);
                 }
 
                 return y + lineH + NestedPadY - top;
@@ -471,7 +468,7 @@ namespace Core.AbilitySystem.Effect.Editor
 
             if (draw)
             {
-                using (new EditorGUI.DisabledScope(captureDefinitions.Length == 0))
+                using (new EditorGUI.DisabledScope(captureDefinitions.Count == 0))
                 {
                     if (GUI.Button(new Rect(x, y, AddButtonWidth, lineH), "+ Calculation Modifier", EditorStyles.miniButton))
                     {
@@ -485,7 +482,7 @@ namespace Core.AbilitySystem.Effect.Editor
         }
 
         // 새 Calculation Modifier는 빈 값에서 시작하고, 고를 캡처가 있으면 첫 캡처를 대상으로 둔다.
-        private static void AddScopedModifier(SerializedProperty calculationModifiers, GameplayEffectAttributeCaptureDefinition[] captureDefinitions)
+        private static void AddScopedModifier(SerializedProperty calculationModifiers, IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions)
         {
             int newIndex = calculationModifiers.arraySize;
             calculationModifiers.arraySize++;
@@ -494,22 +491,22 @@ namespace Core.AbilitySystem.Effect.Editor
             added.isExpanded = true;
             ExpandModifierMagnitude(added);
 
-            if (captureDefinitions.Length > 0)
+            if (captureDefinitions.Count > 0)
             {
                 added.FindPropertyRelative(CapturedAttributePropertyName).boxedValue = captureDefinitions[0];
             }
         }
 
-        private static void DrawBackingDataPopup(Rect rect, SerializedProperty capturedAttribute, GameplayEffectAttributeCaptureDefinition[] captureDefinitions)
+        private static void DrawBackingDataPopup(Rect rect, SerializedProperty capturedAttribute, IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions)
         {
-            if (captureDefinitions.Length == 0)
+            if (captureDefinitions.Count == 0)
             {
-                EditorGUI.LabelField(rect, "Backing Data", "Execution 클래스에 캡처 정의(Defs)가 없다");
+                EditorGUI.LabelField(rect, "Backing Data", "Execution 클래스에 캡처 정의가 없다");
                 return;
             }
 
             var current = (GameplayEffectAttributeCaptureDefinition)capturedAttribute.boxedValue;
-            int currentIndex = Array.IndexOf(captureDefinitions, current);
+            int currentIndex = IndexOf(captureDefinitions, current);
             string[] options = captureDefinitions.Select(GetCaptureLabel).ToArray();
             if (currentIndex < 0)
             {
@@ -526,23 +523,30 @@ namespace Core.AbilitySystem.Effect.Editor
             }
         }
 
-        // Execution 클래스를 한 번 만들어 Defs()를 읽는다(UE는 클래스 CDO에서 읽는다). 클래스가 없거나 못 만들면 빈 목록.
-        private static GameplayEffectAttributeCaptureDefinition[] GetCaptureDefinitions(string calculationClassName)
+        // Backing Data 후보 — Execution 계산 클래스의 공유 인스턴스가 선언한 캡처. 클래스가 없거나 Execution이 아니면 빈 목록.
+        private static IReadOnlyList<GameplayEffectAttributeCaptureDefinition> GetCaptureDefinitions(string calculationClassName)
         {
             Type type = SubclassTypeUtility.ResolveConcreteSubclass<GameplayEffectExecution>(calculationClassName);
-            if (type == null)
+            var execution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(type);
+            if (execution == null)
             {
                 return Array.Empty<GameplayEffectAttributeCaptureDefinition>();
             }
 
-            if (!CaptureDefinitionsByExecution.TryGetValue(type, out GameplayEffectAttributeCaptureDefinition[] definitions))
+            return execution.GetAttributeCaptureDefinitions();
+        }
+
+        private static int IndexOf(IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions, GameplayEffectAttributeCaptureDefinition target)
+        {
+            for (int i = 0; i < captureDefinitions.Count; i++)
             {
-                var execution = (GameplayEffectExecution)Activator.CreateInstance(type);
-                definitions = execution.Defs().ToArray();
-                CaptureDefinitionsByExecution[type] = definitions;
+                if (captureDefinitions[i].Equals(target))
+                {
+                    return i;
+                }
             }
 
-            return definitions;
+            return -1;
         }
 
         // Component는 [SerializeReference]라 타입을 골라 인스턴스를 넣는다(ItemData 모듈 목록과 같은 방식).
@@ -797,7 +801,7 @@ namespace Core.AbilitySystem.Effect.Editor
         }
 
         /// <returns>칸 높이. 머리 줄 오른쪽 − 를 누르면 <paramref name="removeClicked"/>.</returns>
-        private static float LayoutScopedModifier(float x, float top, float width, float labelWidth, SerializedProperty scopedModifier, GameplayEffectAttributeCaptureDefinition[] captureDefinitions, bool draw, out bool removeClicked)
+        private static float LayoutScopedModifier(float x, float top, float width, float labelWidth, SerializedProperty scopedModifier, IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions, bool draw, out bool removeClicked)
         {
             removeClicked = false;
             float lineH = EditorGUIUtility.singleLineHeight;
@@ -816,7 +820,7 @@ namespace Core.AbilitySystem.Effect.Editor
                 return y - top;
             }
 
-            // 대상: Backing Data — 이 Execution 클래스가 Defs()로 선언한 캡처 중에서만 고른다(UE와 같음).
+            // 대상: Backing Data — 이 Execution 계산 클래스가 선언한 캡처 중에서만 고른다(UE와 같음).
             y += LineGap;
             if (draw)
             {
