@@ -39,25 +39,13 @@ var expr = new GameplayTagQueryExpression().AnyTagsMatch().AddTags(tags);
 
 ## 주석
 
-코드가 말하지 못하는 "왜"만 적는다. 없어도 되면 없앤다.
+주석은 기본적으로 쓰지 않는다. 이름과 구조로 드러낸다.
 
-- 이름이 먼저. 주석은 이름이 담을 수 없는 "왜"에만.
-- "왜"를 적고 "무엇"은 적지 않는다.
-- 외부 포인터(`→D8`·본문 속 `(UE: FAggregator)`) 금지. 결정 근거·설계 이력은 `dev-docs/`에 둔다.
+- 결정 근거·설계 이력은 주석 대신 `dev-docs/`에 둔다.
   - 예외 — UE 원본에 대응하는 함수는 XML 주석에 `/// <remarks>UE: 클래스::함수</remarks>` 한 줄로 대응 UE 함수를 적는다. 대응 관계만 적고, 근거·UE와의 차이는 `dev-docs/`에 둔다.
+- `[Tooltip]`도 주석처럼 쓸데없이 달지 않는다.
 - 변하기 쉬운 값(임계값·경계)을 주석에 복제하지 않는다.
-- "여길 바꾸면 저기도"인 상호 의존은 주석으로 명시한다.
 - 동작 명세는 테스트로 고정한다.
-
-```csharp
-// ✅ 이유(왜)를 적음
-// Rigidbody 이동은 FixedUpdate에서 처리해야 물리 스텝과 어긋나지 않음
-private void FixedUpdate() { }
-
-// ❌ 코드를 되뇜 (무엇)
-// FixedUpdate 함수
-private void FixedUpdate() { }
-```
 
 ---
 
