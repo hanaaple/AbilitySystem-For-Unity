@@ -178,7 +178,7 @@ Execution과 magnitude 계산 클래스는 같은 베이스를 쓴다.
 
 - **캡처 선언** — `RelevantAttributesToCapture`(생성자에서 채움)와 `GetAttributeCaptureDefinitions()`. Spec·에디터(Calculation Modifier 대상 후보)가 이것을 읽는다.
 - **공유 인스턴스** — `GetDefaultObject<T>(type)`가 클래스마다 처음 찾을 때 하나 만들어 두고, 모든 GE·Spec·에디터가 그것을 같이 쓴다(UE: CDO). 그래서 서브클래스 필드에 적용 건마다 달라지는 값을 두지 않는다 — 그런 값은 Spec·실행 파라미터에서 읽는다.
-- **타입 해석** — GE 정의는 AQN 문자열을 들고, 해석한 타입을 정의 옆에 캐시해 문자열이 바뀔 때만 다시 해석한다. 해석 실패 경고도 그때 한 번 남긴다. Execution은 계산 클래스가 빈칸이면 UE처럼 조용히 건너뛰고, 이름이 있는데 해석되지 않으면 Spec이 어느 GE의 몇 번째 Execution인지 경고한다.
+- **타입 해석** — GE 정의는 계산 클래스를 `SubclassOf<T>`(AQN 문자열 + 해석한 타입, UE: `TSubclassOf`)로 들고, 역직렬화·생성 때 한 번 해석한다. 해석 실패 경고도 그때 한 번 남긴다. 추상 클래스도 해석은 되지만 공유 인스턴스를 만들 수 없어 계산하지 않는다. Execution은 계산 클래스가 빈칸이면 UE처럼 조용히 건너뛰고, 이름이 있는데 해석되지 않았거나 추상이면 Spec이 어느 GE의 몇 번째 Execution인지 경고한다.
 
 ## GE Component
 
