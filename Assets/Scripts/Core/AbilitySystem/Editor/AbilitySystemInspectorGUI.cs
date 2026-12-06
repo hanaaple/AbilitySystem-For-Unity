@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Attribute;
@@ -256,16 +257,22 @@ namespace Core.AbilitySystem.Editor
             EditorGUILayout.LabelField("Executions", EditorStyles.miniLabel);
             EditorGUI.indentLevel++;
 
-            if (spec.Executions.Count == 0)
+            // 계산 클래스를 해석하지 못했거나 추상인 Execution은 공유 인스턴스가 없어 실행되지 않으므로 목록에서도 뺀다
+            bool anyExecution = false;
+            GameplayEffectAsset definition = spec.Definition;
+            foreach (GameplayEffectExecutionDefinition executionDefinition in definition.Executions)
+            {
+                Type calculationClass = executionDefinition.CalculationClass;
+                if (GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(calculationClass) != null)
+                {
+                    DrawExecutionRow(calculationClass);
+                    anyExecution = true;
+                }
+            }
+
+            if (!anyExecution)
             {
                 EditorGUILayout.LabelField("(none)");
-            }
-            else
-            {
-                foreach (GameplayEffectExecution execution in spec.Executions)
-                {
-                    DrawExecutionRow(execution.GetType());
-                }
             }
 
             EditorGUI.indentLevel--;
@@ -370,7 +377,7 @@ namespace Core.AbilitySystem.Editor
             }
         }
 
-        /// <summary>이 캡처 정의를 컨테이너에 등록시킨 공급원을 역추적한다(<see cref="GameplayEffectSpec.SetupAttributeCaptureDefinitions"/>의 경로 — modifier magnitude(AttributeBased·계산 클래스) / Execution의 Defs). 컨테이너가 정의를 중복 제거하므로 여러 공급원이 같은 정의를 등록했으면 모두 모아 표시한다.</summary>
+        /// <summary>이 캡처 정의를 컨테이너에 등록시킨 공급원을 역추적한다(<see cref="GameplayEffectSpec.SetupAttributeCaptureDefinitions"/>의 경로 — modifier magnitude(AttributeBased·계산 클래스) / Execution 계산 클래스의 캡처 정의). 컨테이너가 정의를 중복 제거하므로 여러 공급원이 같은 정의를 등록했으면 모두 모아 표시한다.</summary>
         private static string ResolveCaptureOrigin(GameplayEffectSpec spec, GameplayEffectAttributeCaptureDefinition def)
         {
             var origins = new List<string>();
@@ -386,15 +393,19 @@ namespace Core.AbilitySystem.Editor
                 }
             }
 
-            foreach (GameplayEffectExecution execution in spec.Executions)
+            GameplayEffectAsset definition = spec.Definition;
+            foreach (GameplayEffectExecutionDefinition executionDefinition in definition.Executions)
             {
-                foreach (GameplayEffectAttributeCaptureDefinition executionDef in execution.Defs())
+                var execution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(executionDefinition.CalculationClass);
+                if (execution == null)
                 {
-                    if (executionDef.Equals(def))
-                    {
-                        origins.Add(execution.GetType().Name);
-                        break;
-                    }
+                    continue;
+                }
+
+                IReadOnlyList<GameplayEffectAttributeCaptureDefinition> executionDefs = execution.GetAttributeCaptureDefinitions();
+                if (executionDefs.Contains(def))
+                {
+                    origins.Add(execution.GetType().Name);
                 }
             }
 

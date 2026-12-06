@@ -315,8 +315,9 @@ namespace Core.AbilitySystem.Tag
 #endif
 
         // 씬 로드 전에 트리를 미리 빌드해, GE/ASC가 태그를 건드리기 전 준비를 보장한다.
+        // 플레이어는 BeforeSceneLoad 전에 첫 씬의 에셋을 올려 GE OnEnable이 먼저 매니저를 만들게 되고, 그 생성 중 Resources.Load가 다른 GE OnEnable을 불러 재진입한다 — 그보다 앞선 SubsystemRegistration에서 만든다.
         // 도메인 리로드가 꺼져 있어도 매 재생마다 인스턴스를 새로 만들어 낡은 트리를 피한다.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Bootstrap()
         {
             Instance = CreateManager();

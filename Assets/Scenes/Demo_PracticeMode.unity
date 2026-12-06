@@ -1086,9 +1086,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1d19e0901ef34f4a83bfb6c427dcaff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SequenceManager
-  playerControllerPrefab: {fileID: 8968207396788627751, guid: b19d5781bb407b34a8bdb630705a6b5d, type: 3}
-  playerCharacterPrefab: {fileID: 8574247062839406414, guid: 5e79f798ccf9f2847a26ca38bcc7204f, type: 3}
-  spawnPoint: {fileID: 447739821}
+  _playerControllerPrefab: {fileID: 8968207396788627751, guid: b19d5781bb407b34a8bdb630705a6b5d, type: 3}
+  _playerCharacterPrefab: {fileID: 8574247062839406414, guid: 5e79f798ccf9f2847a26ca38bcc7204f, type: 3}
+  _spawnPoint: {fileID: 447739821}
 --- !u!4 &71587485
 Transform:
   m_ObjectHideFlags: 0

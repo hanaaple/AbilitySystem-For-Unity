@@ -9,8 +9,7 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public class CustomCalculationBasedFloat
     {
-        [SerializeField] [SubclassSelector(typeof(GameplayModMagnitudeCalculation))]
-        private string _calculationClass;
+        [SerializeField] private SubclassOf<GameplayModMagnitudeCalculation> _calculationClass;
 
         [SerializeField] private ScalableFloat _coefficient = new(1f);
         [SerializeField] private ScalableFloat _preMultiplyAdditive;
@@ -18,32 +17,13 @@ namespace Core.AbilitySystem.Effect
 
         [SerializeField] private CurveTableRowHandle _finalLookupCurve;
 
-        [NonSerialized] private string _resolvedClassName;
-        [NonSerialized] private Type _resolvedClass;
-
         /// <remarks>UE: FCustomCalculationBasedFloat::CalculationClassMagnitude</remarks>
-        public Type CalculationClassMagnitude
-        {
-            get
-            {
-                if (!string.Equals(_resolvedClassName, _calculationClass, StringComparison.Ordinal))
-                {
-                    _resolvedClass = SubclassTypeUtility.ResolveConcreteSubclass<GameplayModMagnitudeCalculation>(_calculationClass);
-                    _resolvedClassName = _calculationClass;
-                    if (_resolvedClass == null && !string.IsNullOrEmpty(_calculationClass))
-                    {
-                        Debug.LogWarning($"[CustomCalculation] 계산 클래스 해석 실패 — '{_calculationClass}'. GameplayModMagnitudeCalculation의 구체 서브클래스여야 한다.");
-                    }
-                }
-
-                return _resolvedClass;
-            }
-        }
+        public Type CalculationClassMagnitude => _calculationClass.Type;
 
         /// <remarks>UE: FCustomCalculationBasedFloat::CalculateMagnitude</remarks>
         public float CalculateMagnitude(GameplayEffectSpec spec)
         {
-            GameplayModMagnitudeCalculation calculation = (GameplayModMagnitudeCalculation)Activator.CreateInstance(CalculationClassMagnitude);
+            var calculation = GameplayEffectCalculation.GetDefaultObject<GameplayModMagnitudeCalculation>(CalculationClassMagnitude);
             float customBaseValue = calculation.CalculateBaseMagnitude(spec);
 
             float level = spec.Level;

@@ -4,7 +4,7 @@ using Unity.Collections.LowLevel.Unsafe;
 
 namespace Core.AbilitySystem.Attribute
 {
-    // 검토 (2026-11-14)
+    // 검토
     /// <summary>
     /// AttributeSet의 AttributeData 필드 런타임 핸들. 직렬화·저작은 <see cref="GameplayAttribute"/>가 맡는다.
     /// 검증을 통과해야만 만들어지므로 무효 핸들은 <c>default</c>뿐이다.

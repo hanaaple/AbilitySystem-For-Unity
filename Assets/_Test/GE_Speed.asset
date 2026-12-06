@@ -67,6 +67,6 @@ MonoBehaviour:
         _postMultiplyAdditive:
           _value: 0
   executions:
-  - calculationClass: Game.Character.SpeedBoostExecution, Game, Version=0.0.0.0, Culture=neutral,
-      PublicKeyToken=null
+  - _calculationClass:
+      _typeName: Game.Character.SpeedBoostExecution, Game, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
     calculationModifiers: []
