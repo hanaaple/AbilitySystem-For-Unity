@@ -9,8 +9,7 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public class CustomCalculationBasedFloat
     {
-        [SerializeField] [SubclassSelector(typeof(GameplayModMagnitudeCalculation))]
-        private string _calculationClass;
+        [SerializeField] private SubclassOf<GameplayModMagnitudeCalculation> _calculationClass;
 
         [SerializeField] private ScalableFloat _coefficient = new(1f);
         [SerializeField] private ScalableFloat _preMultiplyAdditive;
@@ -18,10 +17,8 @@ namespace Core.AbilitySystem.Effect
 
         [SerializeField] private CurveTableRowHandle _finalLookupCurve;
 
-        [NonSerialized] private SubclassTypeCache<GameplayModMagnitudeCalculation> _calculationClassCache;
-
         /// <remarks>UE: FCustomCalculationBasedFloat::CalculationClassMagnitude</remarks>
-        public Type CalculationClassMagnitude => _calculationClassCache.Resolve(_calculationClass);
+        public Type CalculationClassMagnitude => _calculationClass.Type;
 
         /// <remarks>UE: FCustomCalculationBasedFloat::CalculateMagnitude</remarks>
         public float CalculateMagnitude(GameplayEffectSpec spec)

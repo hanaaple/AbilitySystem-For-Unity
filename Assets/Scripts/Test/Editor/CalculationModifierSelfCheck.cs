@@ -115,7 +115,7 @@ namespace Test.Editor
             executions.arraySize++;
             SerializedProperty newExecution = executions.GetArrayElementAtIndex(executionCount);
             CallDrawer("AddExecution", newExecution, typeof(SpeedBoostExecution));
-            check("B-6 새 Execution: 계산 클래스만 들어가고 Calculation Modifier 0개, 펼쳐진 채", newExecution.FindPropertyRelative("_calculationClass").stringValue == typeof(SpeedBoostExecution).AssemblyQualifiedName && newExecution.FindPropertyRelative("_calculationModifiers").arraySize == 0 && newExecution.isExpanded && newExecution.FindPropertyRelative("_calculationModifiers").isExpanded);
+            check("B-6 새 Execution: 계산 클래스만 들어가고 Calculation Modifier 0개, 펼쳐진 채", newExecution.FindPropertyRelative("_calculationClass._typeName").stringValue == typeof(SpeedBoostExecution).AssemblyQualifiedName && newExecution.FindPropertyRelative("_calculationModifiers").arraySize == 0 && newExecution.isExpanded && newExecution.FindPropertyRelative("_calculationModifiers").isExpanded);
             executions.DeleteArrayElementAtIndex(executionCount);
 
             so.ApplyModifiedPropertiesWithoutUndo();

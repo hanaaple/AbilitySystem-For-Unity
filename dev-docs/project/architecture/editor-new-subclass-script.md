@@ -84,7 +84,7 @@ TypeChoiceList.Create( … ,
 3절의 각 단계를 누가 맡는지로 나눴다. 의존은 **한 방향** — 위가 아래를 알고, 아래는 위를 모른다.
 
 ```
-드로어 (SubclassSelectorDrawer · TypeChoiceList)
+드로어 (SubclassOfDrawer · TypeChoiceList)
    │   2절의 OpenFor… 를 부른다
    ▼
 NewSubclassScript ·············· 진입점(파사드). 팝업 열기·타이밍 처리를 감춘다
