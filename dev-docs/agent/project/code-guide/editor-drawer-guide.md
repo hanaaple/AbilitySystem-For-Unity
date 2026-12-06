@@ -20,11 +20,13 @@
 | 유틸 | 용도 |
 |---|---|
 | `TypeChoiceList.Create(...)` | 타입 선택 팝업이 달린 다형 리스트를 `ReorderableList`로 통째 생성. 삽입·Update/Apply·빈 상태 팝업까지 처리. 호출부는 (1)후보 타입 (2)`onAdd(element,type)`만 준다. |
-| `EditorTypeUtility.GetConcreteSubclasses(baseType)` | 고를 수 있는(public·non-abstract·non-generic·무인자 생성자) 구체 서브클래스를 이름순으로(캐시). 테스트용 하위 클래스는 private 중첩으로 두면 선택지에 안 뜬다. |
+| `EditorTypeUtility.GetConcreteSubclasses(baseType)` / `GetFilteredSubclasses(baseType, filter)` | 고를 수 있는(public·non-abstract·non-generic·무인자 생성자) 구체 서브클래스를 이름순으로(캐시). `Filtered`는 `SubclassFilterAttribute` 조건을 적용(null이면 앞과 같음). 테스트용 하위 클래스는 private 중첩으로 두면 선택지에 안 뜬다. |
 | `EditorTypeUtility.FindScript(type)` | 타입 → 소스 `MonoScript`(파일명=클래스명 관례로 검색, 캐시). ping/open·아이콘 표시용. |
-| `SubclassSelectorDrawer` + `Core.Common.SubclassSelectorAttribute` | AQN 문자열 필드를 특정 베이스의 서브클래스 선택 UI로. **자동 경로**: 필드에 `[SubclassSelector(typeof(Base))]` 한 줄이면 끝. UI는 선택된 타입의 스크립트를 오브젝트 필드처럼 표시(단일클릭 ping / 더블클릭 open) + 우측 검색 팝업. |
-| `SubclassSelectorDrawer.DrawSelector / CollectArrayValues / CollectSiblingValues` | **직접 경로** 재사용 조각. 중복 제외 등 정책이 필요한 전용 드로어가 `excluded`를 모아(`CollectSiblingValues`/`CollectArrayValues`) `DrawSelector`에 넘겨 조립한다. |
-| `SubclassAdvancedDropdown` | 검색 가능한 네이티브 타입 선택 팝업(Add Component 창과 동일). `SubclassSelectorDrawer`·`TypeChoiceList`가 내부적으로 사용. 트리 형태 — 클래스에 `Core.Common.SubclassMenuAttribute("폴더/하위폴더")`를 붙이면 그 폴더에, 안 붙이면 `Default` 폴더에 놓인다(항목 이름은 항상 클래스 이름). |
+| `Core.Common.SubclassOf<TBase>` + `SubclassOfDrawer` | 타입 참조(인스턴스 없음)를 특정 베이스의 서브클래스 선택 UI로. **자동 경로**: 필드를 `SubclassOf<Base>`로 두면 끝(베이스는 제네릭 인자에서 읽음). 런타임은 `.Type`으로 해석된 타입을 쓴다. UI는 선택된 타입의 스크립트를 오브젝트 필드처럼 표시(단일클릭 ping / 더블클릭 open) + 우측 검색 팝업. |
+| `SerializeReferenceSelectorDrawer` + `Core.Common.SerializeReferenceSelectorAttribute` | `[SerializeReference]` 필드에 `[SerializeReferenceSelector(typeof(Base))]` — 서브클래스를 골라 인스턴스를 넣고 그 필드까지 그린다. 직접 경로는 `SerializeReferenceSelectorDrawer.DrawSelector`(필터를 받음). |
+| `Core.Common.SubclassFilterAttribute` | 위 두 선택기의 후보 조건(에디터 전용) — `AllowAbstract`(SerializeReference는 무시)·`IncludeBaseType`·`MustImplement`·`AllowedTypes`·`DisallowedTypes`(하위까지)·`ExcludedTypes`(그 타입만). 필드에 함께 붙이면 드로어가 `fieldInfo`로 읽는다. 상황별 제외(리스트 중복 등)는 전용 드로어가 `Clone()`이나 새 인스턴스에 `ExcludedTypes`를 채워 `DrawSelector`에 넘긴다. 거르는 판단은 `EditorTypeUtility.GetFilteredSubclasses` 한 곳에서만 한다. |
+| `SubclassOfDrawer.DrawSelector / CollectArrayTypes / CollectSiblingTypes` | **직접 경로** 재사용 조각. 중복 제외 등 정책이 필요한 전용 드로어가 제외 타입을 모아(`CollectSiblingTypes`/`CollectArrayTypes`) 필터의 `ExcludedTypes`에 넣고 `DrawSelector`에 넘겨 조립한다. `SubclassOf`의 AQN 문자열 프로퍼티는 `SubclassOfDrawer.GetTypeNameProperty`로 꺼낸다. |
+| `SubclassAdvancedDropdown` | 검색 가능한 네이티브 타입 선택 팝업(Add Component 창과 동일). 두 선택기 드로어·`TypeChoiceList`가 내부적으로 사용. 트리 형태 — 클래스에 `Core.Common.SubclassMenuAttribute("폴더/하위폴더")`를 붙이면 그 폴더에, 안 붙이면 `Default` 폴더에 놓인다(항목 이름은 항상 클래스 이름). |
 | `EditorDrawUtility` | Foldout Rect/볼드 스타일·보이는 직계 자식 목록(`GetVisibleChildren`) 등 반복 GUI 헬퍼. |
 | `FoldoutRows` | 접기 제목 + 들여쓴 필드 행 묶음(접으면 요약 한 줄). 드로어는 제목·행 목록·요약만 정하고 높이·그리기는 같은 행 목록으로 맡긴다. |
 
@@ -49,13 +51,13 @@
 
 ### ❌ 타입만 다른 드로어 서브클래스를 N개 생성
 피커 대상 타입이 다를 뿐인 드로어를 타입마다 만들지 않는다. **속성이 `Type`을 들고**(=
-`SubclassSelectorAttribute(Type)`), 드로어는 하나로 두고 `[CustomPropertyDrawer(..., useForChildren: true)]`로
-자식 별칭 속성까지 처리한다. `PropertyDrawer`는 `attribute` 필드로 자기 속성 인스턴스를 읽을 수 있다.
+`SerializeReferenceSelectorAttribute(Type)`), 드로어는 하나로 두고 `[CustomPropertyDrawer(..., useForChildren: true)]`로
+자식 별칭 속성까지 처리한다. `PropertyDrawer`는 `attribute` 필드로 자기 속성 인스턴스를 읽을 수 있다. 제네릭 래퍼 타입이면 `[CustomPropertyDrawer(typeof(Foo<>))]` 하나로 두고 `fieldInfo`의 제네릭 인자에서 베이스를 읽는다(`SubclassOfDrawer`).
 
 ### ❌ 범용 드로어에 특정 사용처 정책을 심기
 범용 드로어에 "이 데이터는 중복 금지" 같은 특정 정책 플래그(`uniqueInList` 등)를 넣지 않는다. 범용은
-**결과(`excluded` 목록)를 인자로 받아 그리기만** 하고, "무엇을 제외/필터할지"는 그 데이터의 **전용 드로어**가
-조립한다. (한 번 `uniqueInList` 플래그로 넣었다가, 특수 요구임을 인지하고 `DrawSelector(excluded)` + 전용
+**결과(필터의 `ExcludedTypes`)를 인자로 받아 그리기만** 하고, "무엇을 제외/필터할지"는 그 데이터의 **전용 드로어**가
+조립한다. (한 번 `uniqueInList` 플래그로 넣었다가, 특수 요구임을 인지하고 `DrawSelector`(제외 목록) + 전용
 드로어 조립으로 되돌렸다.)
 
 ### ❌ `GUI.Button` + `clickCount`로 더블클릭 감지
@@ -65,7 +67,7 @@
 
 ### ❌ 필요 없는 범용화(좁은 스코프를 미리 일반화)
 실제 유스케이스가 요구하지 않는 확장은 과설계다. 예: "리스트 내 중복 제외"를 "리스트 외부"까지 일반화하려다
-실제론 자기 배열 스코프면 충분했던 경우 — 범용 훅(`excluded` 인자)만 열어두고 전용 케이스는 전용 드로어에서
+실제론 자기 배열 스코프면 충분했던 경우 — 범용 훅(필터의 `ExcludedTypes`)만 열어두고 전용 케이스는 전용 드로어에서
 조립한다. 스코프·정책이 갈리면 먼저 확인한다([코드 작성 규약](HARNESS.md) '설계 원칙').
 
 ### ❌ 직렬화 필드 rename 시 데이터 유실 방치
@@ -83,10 +85,10 @@
 - **에디터 스크립트는 feature-local `Editor/` 폴더**에 둔다(대상 코드 옆, 서브시스템 레벨. 예:
   `Core/AbilitySystem/Attribute/Editor/`). 상단에 `Editor/` 트리를 따로 두지 않는다.
 - **폴더 = 네임스페이스**를 지킨다(신설·이동 폴더는 네임스페이스도 맞춘다).
-- **범용 드로어는 정책을 모른다.** 전용 드로어가 `excluded` 등 정책을 모아 재사용 진입점(`DrawSelector`)에 넘긴다.
+- **범용 드로어는 정책을 모른다.** 전용 드로어가 제외 타입 등 정책을 모아 필터에 담아 재사용 진입점(`DrawSelector`)에 넘긴다.
 - **런타임/에디터 경계.** 런타임 직렬화 데이터(`[Serializable]` 값 클래스)는 부모·형제를 모른다(부모 참조 없음).
   형제·외부를 훑는 로직은 에디터의 `SerializedProperty`(`serializedObject`로 전체 트리 접근)에서 `propertyPath`를
-  파싱해 한다(`CollectSiblingValues` 참고).
+  파싱해 한다(`CollectSiblingTypes` 참고).
 - **메뉴/드롭다운 라벨은 `ObjectNames.NicifyVariableName`** 으로 통일.
 - **콜백(GenericMenu·AdvancedDropdown) 안에서는 `SerializedProperty`를 재조회**한다(`serializedObject` +
   `propertyPath`). 콜백 시점에 원래 프로퍼티가 무효화될 수 있다.
@@ -97,8 +99,8 @@
 ---
 
 ## 4. 참고 — 정리로 생긴 자산
-- 빌더: `TypeChoiceList` / 열거·스크립트 조회: `EditorTypeUtility`(`GetConcreteSubclasses`·`FindScript`)
-- 타입 피커: `SubclassSelectorDrawer`(+`SubclassSelectorAttribute`) · 검색 팝업 `SubclassAdvancedDropdown`
-- 재사용 진입점: `DrawSelector`(그리기) · `CollectArrayValues`/`CollectSiblingValues`(제외 수집 코어)
+- 빌더: `TypeChoiceList` / 열거·스크립트 조회: `EditorTypeUtility`(`GetConcreteSubclasses`·`GetFilteredSubclasses`·`FindScript`)
+- 타입 피커: `SubclassOf<T>`(+`SubclassOfDrawer`) · `SerializeReferenceSelectorDrawer`(+`SerializeReferenceSelectorAttribute`) · 후보 조건 `SubclassFilterAttribute` · 검색 팝업 `SubclassAdvancedDropdown`
+- 재사용 진입점: `DrawSelector`(그리기) · `CollectArrayTypes`/`CollectSiblingTypes`(제외 수집 코어)
 - 위치: 공용은 `Core/Common/Editor/`, 필드 속성은 `Core/Common/`
 - 버그픽스 근거: item worklog · attribute worklog 항목.
