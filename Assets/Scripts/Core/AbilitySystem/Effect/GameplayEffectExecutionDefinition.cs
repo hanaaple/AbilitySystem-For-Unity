@@ -11,7 +11,6 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public class GameplayEffectExecutionDefinition
     {
-        // Execution은 SO가 아니라 클래스라 타입 이름(AQN)만 저장하고, 인스턴스는 타입당 공유 인스턴스(GameplayEffectCalculation.GetDefaultObject)를 쓴다.
         [SerializeField] private SubclassOf<GameplayEffectExecution> _calculationClass;
 
         [SerializeField] [FormerlySerializedAs("calculationModifiers")] private List<GameplayEffectExecutionScopedModifierInfo> _calculationModifiers = new();
@@ -20,7 +19,6 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: FGameplayEffectExecutionDefinition::CalculationClass</remarks>
         public Type CalculationClass => _calculationClass.Type;
 
-        /// <summary>계산 클래스 이름이 들어 있는가 — 빈칸(UE처럼 조용히 건너뜀)과 해석 실패(경고)를 가르는 데 쓴다.</summary>
         internal bool HasCalculationClassName => !_calculationClass.IsEmpty;
 
         public IReadOnlyList<GameplayEffectExecutionScopedModifierInfo> CalculationModifiers => _calculationModifiers;

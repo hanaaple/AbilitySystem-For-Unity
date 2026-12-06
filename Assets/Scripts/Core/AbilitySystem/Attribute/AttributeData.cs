@@ -1,5 +1,6 @@
 namespace Core.AbilitySystem.Attribute
 {
+    // 검토
     public struct AttributeData
     {
         private float _baseValue;
