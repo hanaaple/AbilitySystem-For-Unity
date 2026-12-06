@@ -38,6 +38,16 @@ namespace Core.AbilitySystem.Effect
         /// <summary>이 modifier가 적용되려면 Target(받는 대상)이 갖춰야 할 태그 조건.</summary>
         public GameplayTagRequirements TargetTags => _targetTags;
 
+        public static GameplayModifier CreateDefault()
+        {
+            return new GameplayModifier
+            {
+                _modifierMagnitude = GameplayEffectModifierMagnitude.CreateDefault(),
+                _sourceTags = new GameplayTagRequirements(),
+                _targetTags = new GameplayTagRequirements(),
+            };
+        }
+
         public GameplayAttributeHandle ToResolvedAttribute()
         {
             return _attribute.ToAttributeHandle();

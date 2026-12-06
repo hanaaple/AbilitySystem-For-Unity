@@ -102,7 +102,7 @@ namespace Test.Editor
         {
             GameplayEffectAttributeCaptureDefinition captureDef = new GameplayEffectAttributeCaptureDefinition(captured, AttributeCaptureSource.Source, snapshot);
 
-            AttributeBasedMagnitude attributeBased = new AttributeBasedMagnitude();
+            AttributeBasedFloat attributeBased = new AttributeBasedFloat();
             SetPrivateField(attributeBased, "_backingAttribute", captureDef);
             SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
             SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(coefficient));

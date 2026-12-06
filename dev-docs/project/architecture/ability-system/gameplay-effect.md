@@ -39,11 +39,11 @@ GE Modifier와 Execution의 Calculation Modifier가 같은 구조체를 쓴다.
 
 #### 계산 클래스 (`GameplayModMagnitudeCalculation`, UE: `UGameplayModMagnitudeCalculation`)
 
-- **선언:** 서브클래스가 생성자에서 캡처할 어트리뷰트를 `RelevantAttributesToCapture`에 넣고, `CalculateBaseMagnitude(spec)`에서 `GetCapturedAttributeMagnitude`로 캡처값을 읽어 기본 값을 낸다. Spec은 이 캡처 정의를 다른 magnitude 캡처와 같이 등록하므로 snapshot/live·재계산이 AttributeBased와 같다 → [capture](capture.md).
-- **인스턴스:** 클래스마다 하나(`GetDefaultObject`, UE의 CDO)를 모든 GE·대상이 같이 쓴다 — 계산 클래스는 무상태다. GE에는 Execution처럼 타입 이름만 저장한다.
-- **외부 의존:** 어트리뷰트가 아닌 게임 조건에 기대면 `GetExternalModifierDependencyMulticast`로 이벤트(`OnExternalGameplayModifierDependencyChange`)를 내준다. 활성 GE 컨테이너가 계산 클래스마다 한 번 구독하고, 이벤트가 오면 그 계산을 쓰는 활성 GE를 다시 계산한다. GE가 모두 빠지거나 ASC가 파괴되면 구독을 뗀다.
+- **선언:** 서브클래스가 생성자에서 캡처할 어트리뷰트를 `RelevantAttributesToCapture`에 넣고(Execution과 같은 베이스 — 아래 '계산 클래스 공통'), `CalculateBaseMagnitude(spec)`에서 `GetCapturedAttributeMagnitude`로 캡처값을 읽어 기본 값을 낸다. Spec은 이 캡처 정의를 다른 magnitude 캡처와 같이 등록하므로 snapshot/live·재계산이 AttributeBased와 같다 → [capture](capture.md).
+- **저장·인스턴스:** GE에는 Execution처럼 타입 이름만 저장하고, 계산은 클래스당 하나뿐인 공유 인스턴스가 한다 — 아래 '계산 클래스 공통'.
 - **오류:** 계산 클래스가 비었거나 해석할 수 없으면 계산 실패 → 0 + 경고(UE는 클래스가 있다고 가정).
-- **UE와 다른 점:** 네트워크 권한 관련(`bAllowNonNetAuthorityDependencyRegistration`·dormancy)과 Blueprint 편의 함수(`K2_GetCapturedAttributeMagnitude`·SetByCaller·태그 조회)는 없다 — 로컬 전용이고 C#에선 Spec을 바로 읽는다. 외부 의존 조회에 `UWorld` 인자가 없다.
+- **조회 함수:** 서브클래스는 UE와 같은 이름의 protected 함수로 Spec을 읽는다 — `GetCapturedAttributeMagnitude`, `GetSetByCallerMagnitudeByTag`, `GetSource/Target{Aggregated,Actor,Spec}Tags`. 태그 조회는 읽기 전용 컨테이너(`IReadOnlyGameplayTagContainer`)를 돌려준다 → [gameplay-tag](gameplay-tag.md#4-컨테이너).
+- **UE와 다른 점:** 외부 의존 재계산(`GetExternalModifierDependencyMulticast` — 어트리뷰트가 아닌 조건이 바뀌면 활성 GE를 다시 계산)이 없다. 재계산은 캡처한 어트리뷰트가 바뀔 때만 일어난다. 이름 키 SetByCaller 조회(`GetSetByCallerMagnitudeByName` — Spec에 이름 키가 없다)와 Blueprint 전용 `K2_GetCapturedAttributeMagnitude`도 없다.
 
 magnitude는 **적용 시 Target 캡처 직후**와 **주기 실행마다** `CalculateModifierMagnitudes`가 채운다. 지속형에서 캡처 대상이 바뀌면 aggregator가 다시 계산한다 → [aggregator](aggregator.md). SetByCaller 값은 적용 전에 Spec에 넣고(`SetSetByCallerMagnitude`), 이미 걸린 GE는 ASC `UpdateActiveGameplayEffectSetByCallerMagnitude(s)`로 바꾸면 다시 계산한다.
 
@@ -141,10 +141,10 @@ flowchart TD
 
 ## Execution — 복합 계산 훅
 
-단순 Modifier로 표현하기 어려운 계산(분기·클램프·다중 어트리뷰트, 예: `받는 피해 = Source 공격력 × 배율`)을 담는 **추상 클래스**. 무상태 로직이라 Asset은 계산 클래스 이름(AQN)만 저장하고 Spec 생성 시 인스턴스화한다. **Instant/주기형에서만 실행** — 지속형(period 0)의 상시 계산은 AttributeBased Modifier가 맡는다.
+단순 Modifier로 표현하기 어려운 계산(분기·클램프·다중 어트리뷰트, 예: `받는 피해 = Source 공격력 × 배율`)을 담는 **추상 클래스**. Asset은 계산 클래스 이름(AQN)만 저장하고, 실행은 클래스당 하나뿐인 공유 인스턴스가 한다 — 아래 '계산 클래스 공통'. Spec은 Execution 목록을 따로 들지 않고 실행·캡처 등록 때 GE 정의(`Definition.Executions`)에서 찾는다(UE와 같음). **Instant/주기형에서만 실행** — 지속형(period 0)의 상시 계산은 AttributeBased Modifier가 맡는다.
 
-- **정의(`GameplayEffectExecutionDefinition`)** — 계산 클래스 + **Calculation Modifiers**(캡처 대상·연산·magnitude·태그 조건). Calculation Modifier의 대상은 그 클래스가 `Defs()`로 선언한 캡처 중에서 고르고, 실행 때 캡처 aggregator **사본**에 더해져 Execution이 읽는다(실제 값은 그대로).
-- **`virtual Defs()`** — 캡처할 어트리뷰트 선언. Spec이 읽어 캡처 컨테이너에 등록한다 → [capture](capture.md).
+- **정의(`GameplayEffectExecutionDefinition`)** — 계산 클래스 + **Calculation Modifiers**(캡처 대상·연산·magnitude·태그 조건). Calculation Modifier의 대상은 그 클래스가 선언한 캡처 중에서 고르고, 실행 때 캡처 aggregator **사본**에 더해져 Execution이 읽는다(실제 값은 그대로).
+- **캡처 선언** — 생성자에서 `RelevantAttributesToCapture`에 넣는다. Spec이 `GetAttributeCaptureDefinitions()`로 읽어 캡처 컨테이너에 등록한다 → [capture](capture.md).
 - **`GameplayEffectExecutionParameters`**(입력) — `TargetAsc` · `SourceAsc` · `Spec`, `AttemptCalculateCapturedAttributeMagnitude(def, 평가 파라미터, out)` / `...BaseValue(def, out)`.
 - **`GameplayEffectExecutionOutput`**(출력) — `AddOutputModifier(handle, magnitude, op)`. 출력은 일반 Modifier와 같은 `InternalExecuteMod` 경로를 탄다. Execution마다 끝나는 즉시 반영돼 뒤 Execution이 앞 결과를 본다.
 
@@ -153,11 +153,10 @@ public sealed class DamageExecution : GameplayEffectExecution
 {
     private static readonly GameplayEffectAttributeCaptureDefinition AttackDef =
         new(CharacterAttributeSet.AttackAttribute, AttributeCaptureSource.Source, true);
-    private static readonly GameplayEffectAttributeCaptureDefinition[] CaptureDefs = { AttackDef };
 
-    public override ReadOnlySpan<GameplayEffectAttributeCaptureDefinition> Defs()
+    public DamageExecution()
     {
-        return CaptureDefs;
+        RelevantAttributesToCapture.Add(AttackDef);
     }
 
     public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
@@ -173,6 +172,14 @@ public sealed class DamageExecution : GameplayEffectExecution
 ```
 
 > 캡처 조회는 실패 시 `false`+`0`이다 — 반환 bool을 확인하지 않으면 0이 계산에 샌다.
+
+### 계산 클래스 공통 (`GameplayEffectCalculation`, UE: `UGameplayEffectCalculation`)
+
+Execution과 magnitude 계산 클래스는 같은 베이스를 쓴다.
+
+- **캡처 선언** — `RelevantAttributesToCapture`(생성자에서 채움)와 `GetAttributeCaptureDefinitions()`. Spec·에디터(Calculation Modifier 대상 후보)가 이것을 읽는다.
+- **공유 인스턴스** — `GetDefaultObject<T>(type)`가 클래스마다 처음 찾을 때 하나 만들어 두고, 모든 GE·Spec·에디터가 그것을 같이 쓴다(UE: CDO). 그래서 서브클래스 필드에 적용 건마다 달라지는 값을 두지 않는다 — 그런 값은 Spec·실행 파라미터에서 읽는다.
+- **타입 해석** — GE 정의는 계산 클래스를 `SubclassOf<T>`(AQN 문자열 + 해석한 타입, UE: `TSubclassOf`)로 들고, 역직렬화·생성 때 한 번 해석한다. 해석 실패 경고도 그때 한 번 남긴다. 추상 클래스도 해석은 되지만 공유 인스턴스를 만들 수 없어 계산하지 않는다. Execution은 계산 클래스가 빈칸이면 UE처럼 조용히 건너뛰고, 이름이 있는데 해석되지 않았거나 추상이면 Spec이 어느 GE의 몇 번째 Execution인지 경고한다.
 
 ## GE Component
 
@@ -216,7 +223,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `FActiveGameplayEffect` | `ActiveGameplayEffect` | 적용 시각 기반 수명. UE의 GE별 타이머 대신 컨테이너 Tick 한 루프에서, 타이머처럼 예약 시각을 넘으면 실행·만료 |
 | `FGameplayModifierInfo` / `FGameplayEffectModifierMagnitude` | `GameplayModifier` / `GameplayEffectModifierMagnitude` | 연산 6종으로 축소 |
 | `UGameplayEffectExecutionCalculation` + `FGameplayEffectExecutionDefinition` | `GameplayEffectExecution` + `GameplayEffectExecutionDefinition` | SO가 임의 클래스를 못 담아 AQN으로 저장. `PassedInTags`·Conditional GE·Transient 집계기 없음 |
-| `UGameplayModMagnitudeCalculation` + `FCustomCalculationBasedFloat` | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedMagnitude` | Execution처럼 AQN으로 저장. CDO 대신 클래스당 공유 인스턴스 캐시. 네트워크 권한·Blueprint 편의 함수 없음 |
+| `UGameplayModMagnitudeCalculation` + `FCustomCalculationBasedFloat` | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedFloat` | Execution처럼 AQN으로 저장. 외부 의존 재계산·이름 키 SetByCaller 조회·Blueprint 전용 함수·네트워크 권한 없음 |
 | `UGameplayEffectComponent` | `GameplayEffectComponent` | 같은 훅 지점 |
 | 스택(`StackingType`·갱신 정책·스택 수) | 스택 수 1 | 합치기·시간 갱신·Spec 교체 |
 | `FGameplayEffectQuery` | `GameplayEffectQuery` | 블루프린트 델리게이트·서버 권한 검사 없음 |

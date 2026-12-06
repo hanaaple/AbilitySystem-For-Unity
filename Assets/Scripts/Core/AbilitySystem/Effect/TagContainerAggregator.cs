@@ -41,9 +41,23 @@ namespace Core.AbilitySystem.Effect
             return _capturedSpecTags;
         }
 
-        /// <summary>액터 태그 + Spec 태그. 읽기 전용으로 쓴다.</summary>
+        /// <summary>Source·Target 액터(ASC)의 소유 태그를 읽기만 한다. 합친 태그 캐시를 건드리지 않는다.</summary>
+        /// <remarks>UE: FTagContainerAggregator::GetActorTags (const)</remarks>
+        public IReadOnlyGameplayTagContainer GetReadOnlyActorTags()
+        {
+            return _capturedActorTags;
+        }
+
+        /// <summary>Spec에서 온 태그를 읽기만 한다. 합친 태그 캐시를 건드리지 않는다.</summary>
+        /// <remarks>UE: FTagContainerAggregator::GetSpecTags (const)</remarks>
+        public IReadOnlyGameplayTagContainer GetReadOnlySpecTags()
+        {
+            return _capturedSpecTags;
+        }
+
+        /// <summary>액터 태그 + Spec 태그.</summary>
         /// <remarks>UE: FTagContainerAggregator::GetAggregatedTags</remarks>
-        public GameplayTagContainer GetAggregatedTags()
+        public IReadOnlyGameplayTagContainer GetAggregatedTags()
         {
             if (!_cacheIsValid)
             {

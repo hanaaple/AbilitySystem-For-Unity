@@ -221,7 +221,7 @@ namespace Test
 
         private static GameplayModifier MakeAttributeBasedModifier(GameplayAttributeHandle attribute, GameplayEffectAttributeCaptureDefinition captureDefinition)
         {
-            var attributeBased = new AttributeBasedMagnitude();
+            var attributeBased = new AttributeBasedFloat();
             SetPrivateField(attributeBased, "_backingAttribute", captureDefinition);
             SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
             SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(1f));

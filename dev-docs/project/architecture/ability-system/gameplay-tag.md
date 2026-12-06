@@ -35,6 +35,7 @@ flowchart TD
 | `GameplayTagNode` | 트리 노드. 단순 이름·부모·자식 + (자기+부모) 컨테이너 캐시 | `FGameplayTagNode` |
 | `GameplayTag` | 단일 태그 식별자(이름 하나) | `FGameplayTag` |
 | `GameplayTagContainer` | 태그 집합 + 부모 캐시. 매칭 단위 | `FGameplayTagContainer` |
+| `IReadOnlyGameplayTagContainer` | 컨테이너의 조회 전용 뷰 | `const FGameplayTagContainer&` |
 | `GameplayTagQuery` / `GameplayTagQueryExpression` | 논리 질의(All/Any/None 조합) / 조립용 식 | `FGameplayTagQuery` / `FGameplayTagQueryExpression` |
 | `NativeGameplayTag` + `NativeTagAttribute` | 코드에서 정의하는 태그 | `FNativeGameplayTag` (`UE_DEFINE_GAMEPLAY_TAG`) |
 | `GameplayTagRegistryAsset` | 에셋에 저장하는 태그 정의 목록 | `DefaultGameplayTags.ini` (`UGameplayTagsSettings`) |
@@ -134,6 +135,8 @@ flowchart LR
 | `Reset()` | 비우기 |
 
 **조회** — `Num()` · `IsEmpty()` · `IsValid()` · `GetGameplayTagArray()` · `First()`/`Last()`/`GetByIndex(i)` · `Filter(c)`/`FilterExact(c)` · `GetGameplayTagParents()` · `ToStringSimple()` · `foreach`(할당 없는 `List` 열거자)
+
+**읽기 전용 뷰** — 매칭·조회만 담은 `IReadOnlyGameplayTagContainer`를 컨테이너가 구현한다. C#엔 객체 내용까지 막는 `const&`가 없어 UE의 `const FGameplayTagContainer&` 자리를 이 인터페이스로 대신한다(원래 타입으로 캐스팅하면 고칠 수 있는 약속 수준). 매칭·필터 인자, 질의 `Matches`, 태그 요구 조건 판정, aggregator 평가 문맥이 이 타입을 받고, Spec의 캡처 태그 중 합친 태그와 읽기 전용 Actor·Spec 태그 getter가 이 타입을 돌려준다. 변경 진입점의 인자(`AppendTags` 등)는 구체 타입 그대로다.
 
 **직렬화** — 명시 태그만 저장한다. 부모 캐시는 저장하지 않고 **역직렬화 직후 이름 파싱으로 복원**한다(역직렬화 콜백 안에서는 매니저를 만들 수 없어서). 등록 태그의 부모는 항상 트리에 있으므로 노드 캐시 결과와 같다. (UE: 로드 후 `FillParentTags`로 매니저에서 재구성)
 

@@ -109,15 +109,15 @@ _asc.RemoveActiveGameplayEffect(handle);
 | `FAggregator` (dirty/dependents) | `AttributeAggregator` | ✅ | 어트리뷰트별 집계 + 라이브 재평가(평가 채널은 하나) → [aggregator](aggregator.md) |
 | `FGameplayEffectContext` | `GameplayEffectContext`(+Handle) | ✅ | 출처·피격 정보·대상별 복제 |
 | `UGameplayEffectExecutionCalculation` | `GameplayEffectExecution` (+ Calculation Modifiers) | ✅ | 복합 계산 훅 → [gameplay-effect](gameplay-effect.md) |
-| AttributeBased Magnitude / 캡처 | `AttributeBasedMagnitude` · `GameplayEffectAttributeCaptureSpec` | ✅ | snapshot/live → [capture](capture.md) |
+| AttributeBased Magnitude / 캡처 | `AttributeBasedFloat` · `GameplayEffectAttributeCaptureSpec` | ✅ | snapshot/live → [capture](capture.md) |
 | `UGameplayEffectComponent` | Asset Tags · Granted Tags · Target Tag Requirements · Remove Other | ✅ | 부가 Component(Chance to Apply 등)는 🔜 |
 | GE Stack | 스택 수 1(합치기·시간 갱신) | ✅ | 스택 수 2 이상은 🔜 |
 | `FGameplayEffectQuery` · 태그로 GE 찾기/제거 | `GameplayEffectQuery` + ASC 질의 API | ✅ | |
 | `GameplayTags` 모듈 | `GameplayTag` · `GameplayTagContainer` · `GameplayTagQuery` · `GameplayTagsManager` + 에디터 | ✅ | → [gameplay-tag](gameplay-tag.md) |
 | `FGameplayTagCountContainer` | `GameplayTagCountContainer` | ✅ | ASC 소유 태그·Loose 태그·태그 이벤트 |
 | `UGameplayAbility` | `GameplayAbilityAsset` + `GameplayAbility` | ✅ | 생명주기·코스트/쿨다운·태그·입력 → [gameplay-ability](gameplay-ability.md) |
-| `FSetByCallerFloat` | `SetByCallerMagnitude` + Spec `SetSetByCallerMagnitude` | ✅ | 태그 키만(`DataName` 없음) |
-| `UGameplayModMagnitudeCalculation` (Custom Calculation) | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedMagnitude` | ✅ | 캡처·외부 의존 재계산 → [gameplay-effect](gameplay-effect.md) |
+| `FSetByCallerFloat` | `SetByCallerFloat` + Spec `SetSetByCallerMagnitude` | ✅ | 태그 키만(`DataName` 없음) |
+| `UGameplayModMagnitudeCalculation` (Custom Calculation) | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedFloat` | ✅ | 캡처 기반 계산(외부 의존 재계산 없음) → [gameplay-effect](gameplay-effect.md) |
 | `ScalableFloat`(Curve) | (자리만) | 🔜 | Magnitude 확장 |
 | `UAbilityTask` · GameplayEvent · AbilityTriggers | (없음) | 🔜 | |
 | `GameplayCue` | (없음) | 🔜 | 연출 |

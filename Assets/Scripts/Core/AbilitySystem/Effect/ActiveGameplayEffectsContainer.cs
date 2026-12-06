@@ -828,7 +828,7 @@ namespace Core.AbilitySystem.Effect
             def.OnExecuted(this, spec);
         }
 
-        private static bool RequirementsMetOrEmpty(GameplayTagRequirements requirements, GameplayTagContainer tags)
+        private static bool RequirementsMetOrEmpty(GameplayTagRequirements requirements, IReadOnlyGameplayTagContainer tags)
         {
             return requirements == null || requirements.IsEmpty() || requirements.RequirementsMet(tags);
         }
@@ -848,17 +848,14 @@ namespace Core.AbilitySystem.Effect
         /// </summary>
         private void RunExecutions(GameplayEffectSpec spec)
         {
-            IReadOnlyList<GameplayEffectExecution> executions = spec.Executions;
-            if (executions.Count == 0)
+            GameplayEffectAsset definition = spec.Definition;
+            foreach (GameplayEffectExecutionDefinition executionDefinition in definition.Executions)
             {
-                return;
-            }
-
-            IReadOnlyList<GameplayEffectExecutionDefinition> executionDefinitions = spec.ExecutionDefinitions;
-            for (int executionIndex = 0; executionIndex < executions.Count; executionIndex++)
-            {
-                GameplayEffectExecution execution = executions[executionIndex];
-                GameplayEffectExecutionDefinition executionDefinition = executionDefinitions[executionIndex];
+                var execution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(executionDefinition.CalculationClass);
+                if (execution == null)
+                {
+                    continue;
+                }
 
                 // execution 스코프 지역 변수. 호출당 소량 할당은 스코프 명확성을 위해 감수한다.
                 GameplayEffectExecutionParameters execParams = new GameplayEffectExecutionParameters(_owner, spec, executionDefinition.CalculationModifiers);

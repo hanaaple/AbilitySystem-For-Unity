@@ -5,7 +5,7 @@ using UnityEngine.Serialization;
 namespace Core.AbilitySystem.Effect
 {
     /// <summary>
-    /// Execution 하나가 실행되는 동안에만 캡처 어트리뷰트에 거는 modifier(Calculation Modifier). 대상은 그 Execution이 선언한 캡처 정의(<see cref="GameplayEffectExecution.Defs"/>) 중 하나다.
+    /// Execution 하나가 실행되는 동안에만 캡처 어트리뷰트에 거는 modifier(Calculation Modifier). 대상은 그 Execution이 선언한 캡처 정의(<see cref="GameplayEffectCalculation.GetAttributeCaptureDefinitions"/>) 중 하나다.
     /// 실행 때 <see cref="GameplayEffectExecutionParameters"/>가 캡처 aggregator 사본에 더해 평가한다.
     /// </summary>
     /// <remarks>UE: FGameplayEffectExecutionScopedModifierInfo</remarks>
@@ -16,7 +16,7 @@ namespace Core.AbilitySystem.Effect
     {
         [SerializeField] [FormerlySerializedAs("capturedAttribute")] private GameplayEffectAttributeCaptureDefinition _capturedAttribute;
         [SerializeField] [FormerlySerializedAs("modifierOp")] private GameplayModifierOperation _modifierOp;
-        [SerializeField] [FormerlySerializedAs("modifierMagnitude")] private GameplayEffectModifierMagnitude _modifierMagnitude;
+        [SerializeField] [FormerlySerializedAs("modifierMagnitude")] private GameplayEffectModifierMagnitude _modifierMagnitude = GameplayEffectModifierMagnitude.CreateDefault();
         [Tooltip("이 modifier가 적용되려면 Source가 갖춰야 할 태그 조건.")]
         [SerializeField] [FormerlySerializedAs("sourceTags")] private GameplayTagRequirements _sourceTags = new();
 

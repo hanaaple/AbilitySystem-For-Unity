@@ -106,7 +106,7 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>주어진 태그가 이 질의를 만족하는지 평가한다. 빈 질의는 항상 false.</summary>
         /// <remarks>UE: FGameplayTagQuery::Matches</remarks>
-        public bool Matches(GameplayTagContainer tags)
+        public bool Matches(IReadOnlyGameplayTagContainer tags)
         {
             if (IsEmpty())
             {
@@ -211,7 +211,7 @@ namespace Core.AbilitySystem.Tag
 
         // 토큰 레이아웃: [식 유형][개수][태그 인덱스… | 하위 식…] — GameplayTagQueryExpression.EmitTokens와 짝
         /// <remarks>UE: FQueryEvaluator::EvalExpr</remarks>
-        private bool EvalExpr(GameplayTagContainer tags, ref int cursor, bool skip)
+        private bool EvalExpr(IReadOnlyGameplayTagContainer tags, ref int cursor, bool skip)
         {
             var exprType = (GameplayTagQueryExprType)_queryTokenStream[cursor++];
             switch (exprType)
@@ -260,7 +260,7 @@ namespace Core.AbilitySystem.Tag
 
         // 결과가 정해져도 남은 토큰은 끝까지 소비해야 다음 식의 위치가 맞는다
         /// <remarks>UE: FQueryEvaluator::EvalAnyTagsMatch / EvalAllTagsMatch / EvalNoTagsMatch</remarks>
-        private bool EvalTagSet(GameplayTagContainer tags, ref int cursor, bool skip, bool any, bool exact)
+        private bool EvalTagSet(IReadOnlyGameplayTagContainer tags, ref int cursor, bool skip, bool any, bool exact)
         {
             int count = _queryTokenStream[cursor++];
             bool result = !any;
@@ -287,7 +287,7 @@ namespace Core.AbilitySystem.Tag
         }
 
         /// <remarks>UE: FQueryEvaluator::EvalAnyExprMatch / EvalAllExprMatch / EvalNoExprMatch</remarks>
-        private bool EvalExprSet(GameplayTagContainer tags, ref int cursor, bool skip, bool any)
+        private bool EvalExprSet(IReadOnlyGameplayTagContainer tags, ref int cursor, bool skip, bool any)
         {
             int count = _queryTokenStream[cursor++];
             bool result = !any;

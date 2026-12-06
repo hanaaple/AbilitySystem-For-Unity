@@ -1,4 +1,3 @@
-using System;
 using Core.AbilitySystem.Effect;
 using Core.AbilitySystem.Tag;
 using UnityEngine;
@@ -15,19 +14,14 @@ namespace Game.Character
         private const string HeadZoneTagName = "Gameplay.Zone.Head";
 
         // 발사 순간의 공격력으로 친다 — 날아가는 동안 버프가 끝나도 쏠 때 값이 맞는다
-        private static readonly GameplayEffectAttributeCaptureDefinition[] CaptureDefinitions =
-        {
-            new(CharacterAttributeSet.AttackAttribute, AttributeCaptureSource.Source, true),
-            // 맞는 순간 남아 있는 실드로 막는다
-            new(CharacterAttributeSet.ShieldAttribute, AttributeCaptureSource.Target, false),
-        };
+        private static readonly GameplayEffectAttributeCaptureDefinition AttackDef = new(CharacterAttributeSet.AttackAttribute, AttributeCaptureSource.Source, true);
+        // 맞는 순간 남아 있는 실드로 막는다
+        private static readonly GameplayEffectAttributeCaptureDefinition ShieldDef = new(CharacterAttributeSet.ShieldAttribute, AttributeCaptureSource.Target, false);
 
-        private static GameplayEffectAttributeCaptureDefinition AttackDefinition => CaptureDefinitions[0];
-        private static GameplayEffectAttributeCaptureDefinition ShieldDefinition => CaptureDefinitions[1];
-
-        public override ReadOnlySpan<GameplayEffectAttributeCaptureDefinition> Defs()
+        public DamageExecution()
         {
-            return CaptureDefinitions;
+            RelevantAttributesToCapture.Add(AttackDef);
+            RelevantAttributesToCapture.Add(ShieldDef);
         }
 
         public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
@@ -37,7 +31,7 @@ namespace Game.Character
             TagContainerAggregator capturedTargetTags = spec.CapturedTargetTags;
             var evaluationParameters = new AggregatorEvaluateParameters(capturedSourceTags.GetAggregatedTags(), capturedTargetTags.GetAggregatedTags());
 
-            parameters.AttemptCalculateCapturedAttributeMagnitude(AttackDefinition, evaluationParameters, out float attack);
+            parameters.AttemptCalculateCapturedAttributeMagnitude(AttackDef, evaluationParameters, out float attack);
 
             float damage = attack * Random.Range(MinDamageRatio, MaxDamageRatio);
             if (IsHeadHit(spec.Context))
@@ -50,7 +44,7 @@ namespace Game.Character
                 return;
             }
 
-            parameters.AttemptCalculateCapturedAttributeMagnitude(ShieldDefinition, evaluationParameters, out float shield);
+            parameters.AttemptCalculateCapturedAttributeMagnitude(ShieldDef, evaluationParameters, out float shield);
             float absorbed = Mathf.Clamp(shield, 0f, damage);
             if (absorbed > 0f)
             {

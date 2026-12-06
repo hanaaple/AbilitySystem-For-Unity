@@ -517,7 +517,7 @@ namespace Test.Editor
 
         private static GameplayModifier MakeAttributeBasedModifier(GameplayAttributeHandle target, GameplayEffectAttributeCaptureDefinition captureDef, ScalableFloat coefficient, ScalableFloat pre, ScalableFloat post)
         {
-            AttributeBasedMagnitude attributeBased = new AttributeBasedMagnitude();
+            AttributeBasedFloat attributeBased = new AttributeBasedFloat();
             SetPrivateField(attributeBased, "_backingAttribute", captureDef);
             SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
             SetPrivateField(attributeBased, "_coefficient", coefficient);

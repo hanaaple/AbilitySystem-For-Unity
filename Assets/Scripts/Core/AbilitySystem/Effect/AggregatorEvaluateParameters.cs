@@ -10,10 +10,10 @@ namespace Core.AbilitySystem.Effect
     // TODO: UE의 AppliedSourceTagFilter·AppliedTargetTagFilter는 AttributeBased 태그 필터(progress 세부 TODO 9)와 함께 넣는다.
     public readonly struct AggregatorEvaluateParameters
     {
-        public GameplayTagContainer SourceTags { get; }
-        public GameplayTagContainer TargetTags { get; }
+        public IReadOnlyGameplayTagContainer SourceTags { get; }
+        public IReadOnlyGameplayTagContainer TargetTags { get; }
 
-        public AggregatorEvaluateParameters(GameplayTagContainer sourceTags, GameplayTagContainer targetTags)
+        public AggregatorEvaluateParameters(IReadOnlyGameplayTagContainer sourceTags, IReadOnlyGameplayTagContainer targetTags)
         {
             SourceTags = sourceTags;
             TargetTags = targetTags;

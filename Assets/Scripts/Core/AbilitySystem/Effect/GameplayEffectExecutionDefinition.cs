@@ -11,14 +11,15 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public class GameplayEffectExecutionDefinition
     {
-        // Execution은 SO가 아니라 클래스라 타입 이름(AQN)만 저장하고, 실제 인스턴스화는 GameplayEffectSpec 생성 시 1회 한다.
-        [SerializeField] [SubclassSelector(typeof(GameplayEffectExecution))]
-        [FormerlySerializedAs("calculationClass")] private string _calculationClass;
+        [SerializeField] private SubclassOf<GameplayEffectExecution> _calculationClass;
 
         [SerializeField] [FormerlySerializedAs("calculationModifiers")] private List<GameplayEffectExecutionScopedModifierInfo> _calculationModifiers = new();
 
-        /// <summary>계산 클래스(<see cref="GameplayEffectExecution"/> 서브클래스)의 AQN. 비어 있으면 실행하지 않는다.</summary>
-        public string CalculationClass => _calculationClass;
+        /// <summary>계산 클래스(<see cref="GameplayEffectExecution"/> 하위 타입). 비었거나 해석에 실패하면 null. null이거나 추상이면 이 Execution은 실행하지 않는다.</summary>
+        /// <remarks>UE: FGameplayEffectExecutionDefinition::CalculationClass</remarks>
+        public Type CalculationClass => _calculationClass.Type;
+
+        internal bool HasCalculationClassName => !_calculationClass.IsEmpty;
 
         public IReadOnlyList<GameplayEffectExecutionScopedModifierInfo> CalculationModifiers => _calculationModifiers;
     }

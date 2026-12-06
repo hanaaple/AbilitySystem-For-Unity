@@ -23,7 +23,7 @@ namespace Core.AbilitySystem.Effect
     /// class인 이유: Unity는 struct 필드 초기화값을 새 인스턴스에 반영하지 않지만 class는 반영해 <see cref="_coefficient"/> 기본값 1을 필드 초기화로 둘 수 있다(struct면 0이 되어 식 전체가 0).
     /// </summary>
     [Serializable]
-    public class AttributeBasedMagnitude
+    public class AttributeBasedFloat
     {
         // 캡처 대상(어디서·무엇을·snapshot 여부). "무엇을 캡처하나"는 여기가, "어떻게 소비하나"(Base/Current)는 captureValueType가 담는다.
         [SerializeField] [FormerlySerializedAs("backingAttribute")] private GameplayEffectAttributeCaptureDefinition _backingAttribute;

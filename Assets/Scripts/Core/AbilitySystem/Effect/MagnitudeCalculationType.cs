@@ -5,7 +5,7 @@ namespace Core.AbilitySystem.Effect
     {
         ScalableFloat,            // 고정 float 값 or Level 별 float Table
         AttributeBased,           // 어트리뷰트 값 기반: (AttrValue + PreAdd) * Coefficient + PostAdd
-        CustomCalculationClass,   // TODO 구현 예정 — 여러 어트리뷰트를 캡처해 계산하는 사용자 클래스
+        CustomCalculationClass,   // 계산 클래스(GameplayModMagnitudeCalculation) 값 기반: (CalcValue + PreAdd) * Coefficient + PostAdd
         SetByCaller,              // Spec을 만드는 쪽이 태그를 키로 넣은 값
     }
 }

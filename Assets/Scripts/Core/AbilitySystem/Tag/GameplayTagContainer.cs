@@ -7,7 +7,7 @@ namespace Core.AbilitySystem.Tag
 {
     /// <summary>여러 <see cref="GameplayTag"/>를 담는 컨테이너. 소유 태그 집합·다중 매칭 질의의 단위. 명시 태그와 그 부모 태그를 함께 들고 있어 계층 매칭을 트리 탐색 없이 한다.</summary>
     [Serializable]
-    public class GameplayTagContainer : IEquatable<GameplayTagContainer>, ISerializationCallbackReceiver
+    public class GameplayTagContainer : IReadOnlyGameplayTagContainer, IEquatable<GameplayTagContainer>, ISerializationCallbackReceiver
     {
         // 에디터 드로어가 이 직렬화 필드 이름으로 읽고 쓴다. 이름을 바꾸면 GameplayTagPropertyHandle도 바꿔야 한다.
         [SerializeField] private List<GameplayTag> _gameplayTags = new();
@@ -115,14 +115,14 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너의 태그 중 하나라도 명시 또는 부모로 들어 있는지. 대상이 비어 있으면 false.</summary>
         /// <remarks>UE: FGameplayTagContainer::HasAny</remarks>
-        public bool HasAny(GameplayTagContainer containerToCheck)
+        public bool HasAny(IReadOnlyGameplayTagContainer containerToCheck)
         {
             if (containerToCheck.IsEmpty())
             {
                 return false;
             }
 
-            foreach (GameplayTag otherTag in containerToCheck._gameplayTags)
+            foreach (GameplayTag otherTag in containerToCheck)
             {
                 if (_gameplayTags.Contains(otherTag) || _parentTags.Contains(otherTag))
                 {
@@ -135,14 +135,14 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너의 태그 중 하나라도 명시로 들어 있는지. 대상이 비어 있으면 false.</summary>
         /// <remarks>UE: FGameplayTagContainer::HasAnyExact</remarks>
-        public bool HasAnyExact(GameplayTagContainer containerToCheck)
+        public bool HasAnyExact(IReadOnlyGameplayTagContainer containerToCheck)
         {
             if (containerToCheck.IsEmpty())
             {
                 return false;
             }
 
-            foreach (GameplayTag otherTag in containerToCheck._gameplayTags)
+            foreach (GameplayTag otherTag in containerToCheck)
             {
                 if (_gameplayTags.Contains(otherTag))
                 {
@@ -155,14 +155,14 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너의 태그가 모두 명시 또는 부모로 들어 있는지. 대상이 비어 있으면 실패한 검사가 없으므로 true.</summary>
         /// <remarks>UE: FGameplayTagContainer::HasAll</remarks>
-        public bool HasAll(GameplayTagContainer containerToCheck)
+        public bool HasAll(IReadOnlyGameplayTagContainer containerToCheck)
         {
             if (containerToCheck.IsEmpty())
             {
                 return true;
             }
 
-            foreach (GameplayTag otherTag in containerToCheck._gameplayTags)
+            foreach (GameplayTag otherTag in containerToCheck)
             {
                 if (!_gameplayTags.Contains(otherTag) && !_parentTags.Contains(otherTag))
                 {
@@ -175,14 +175,14 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너의 태그가 모두 명시로 들어 있는지. 대상이 비어 있으면 true.</summary>
         /// <remarks>UE: FGameplayTagContainer::HasAllExact</remarks>
-        public bool HasAllExact(GameplayTagContainer containerToCheck)
+        public bool HasAllExact(IReadOnlyGameplayTagContainer containerToCheck)
         {
             if (containerToCheck.IsEmpty())
             {
                 return true;
             }
 
-            foreach (GameplayTag otherTag in containerToCheck._gameplayTags)
+            foreach (GameplayTag otherTag in containerToCheck)
             {
                 if (!_gameplayTags.Contains(otherTag))
                 {
@@ -231,7 +231,7 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너의 태그 중 어느 것과든 매칭되는(부모 포함) 명시 태그만 담은 새 컨테이너.</summary>
         /// <remarks>UE: FGameplayTagContainer::Filter</remarks>
-        public GameplayTagContainer Filter(GameplayTagContainer otherContainer)
+        public GameplayTagContainer Filter(IReadOnlyGameplayTagContainer otherContainer)
         {
             var resultContainer = new GameplayTagContainer();
             foreach (GameplayTag tag in _gameplayTags)
@@ -247,7 +247,7 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너에 정확히 들어 있는 명시 태그만 담은 새 컨테이너.</summary>
         /// <remarks>UE: FGameplayTagContainer::FilterExact</remarks>
-        public GameplayTagContainer FilterExact(GameplayTagContainer otherContainer)
+        public GameplayTagContainer FilterExact(IReadOnlyGameplayTagContainer otherContainer)
         {
             var resultContainer = new GameplayTagContainer();
             foreach (GameplayTag tag in _gameplayTags)
