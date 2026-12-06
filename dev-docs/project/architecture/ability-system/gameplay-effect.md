@@ -39,8 +39,8 @@ GE Modifier와 Execution의 Calculation Modifier가 같은 구조체를 쓴다.
 
 #### 계산 클래스 (`GameplayModMagnitudeCalculation`, UE: `UGameplayModMagnitudeCalculation`)
 
-- **선언:** 서브클래스가 생성자에서 캡처할 어트리뷰트를 `RelevantAttributesToCapture`에 넣고, `CalculateBaseMagnitude(spec)`에서 `GetCapturedAttributeMagnitude`로 캡처값을 읽어 기본 값을 낸다. Spec은 이 캡처 정의를 다른 magnitude 캡처와 같이 등록하므로 snapshot/live·재계산이 AttributeBased와 같다 → [capture](capture.md).
-- **저장:** GE에는 Execution처럼 타입 이름만 저장한다.
+- **선언:** 서브클래스가 생성자에서 캡처할 어트리뷰트를 `RelevantAttributesToCapture`에 넣고(Execution과 같은 베이스 — 아래 '계산 클래스 공통'), `CalculateBaseMagnitude(spec)`에서 `GetCapturedAttributeMagnitude`로 캡처값을 읽어 기본 값을 낸다. Spec은 이 캡처 정의를 다른 magnitude 캡처와 같이 등록하므로 snapshot/live·재계산이 AttributeBased와 같다 → [capture](capture.md).
+- **저장·인스턴스:** GE에는 Execution처럼 타입 이름만 저장하고, 계산은 클래스당 하나뿐인 공유 인스턴스가 한다 — 아래 '계산 클래스 공통'.
 - **오류:** 계산 클래스가 비었거나 해석할 수 없으면 계산 실패 → 0 + 경고(UE는 클래스가 있다고 가정).
 - **UE와 다른 점:** 외부 의존 재계산(`GetExternalModifierDependencyMulticast` — 어트리뷰트가 아닌 조건이 바뀌면 활성 GE를 다시 계산)이 없다. 재계산은 캡처한 어트리뷰트가 바뀔 때만 일어난다. Blueprint 편의 함수(`K2_GetCapturedAttributeMagnitude`·SetByCaller·태그 조회)도 없다 — C#에선 Spec을 바로 읽는다.
 
@@ -140,10 +140,10 @@ flowchart TD
 
 ## Execution — 복합 계산 훅
 
-단순 Modifier로 표현하기 어려운 계산(분기·클램프·다중 어트리뷰트, 예: `받는 피해 = Source 공격력 × 배율`)을 담는 **추상 클래스**. 무상태 로직이라 Asset은 계산 클래스 이름(AQN)만 저장하고 Spec 생성 시 인스턴스화한다. **Instant/주기형에서만 실행** — 지속형(period 0)의 상시 계산은 AttributeBased Modifier가 맡는다.
+단순 Modifier로 표현하기 어려운 계산(분기·클램프·다중 어트리뷰트, 예: `받는 피해 = Source 공격력 × 배율`)을 담는 **추상 클래스**. Asset은 계산 클래스 이름(AQN)만 저장하고, 실행은 클래스당 하나뿐인 공유 인스턴스가 한다 — 아래 '계산 클래스 공통'. Spec은 Execution 목록을 따로 들지 않고 실행·캡처 등록 때 GE 정의(`Definition.Executions`)에서 찾는다(UE와 같음). **Instant/주기형에서만 실행** — 지속형(period 0)의 상시 계산은 AttributeBased Modifier가 맡는다.
 
-- **정의(`GameplayEffectExecutionDefinition`)** — 계산 클래스 + **Calculation Modifiers**(캡처 대상·연산·magnitude·태그 조건). Calculation Modifier의 대상은 그 클래스가 `Defs()`로 선언한 캡처 중에서 고르고, 실행 때 캡처 aggregator **사본**에 더해져 Execution이 읽는다(실제 값은 그대로).
-- **`virtual Defs()`** — 캡처할 어트리뷰트 선언. Spec이 읽어 캡처 컨테이너에 등록한다 → [capture](capture.md).
+- **정의(`GameplayEffectExecutionDefinition`)** — 계산 클래스 + **Calculation Modifiers**(캡처 대상·연산·magnitude·태그 조건). Calculation Modifier의 대상은 그 클래스가 선언한 캡처 중에서 고르고, 실행 때 캡처 aggregator **사본**에 더해져 Execution이 읽는다(실제 값은 그대로).
+- **캡처 선언** — 생성자에서 `RelevantAttributesToCapture`에 넣는다. Spec이 `GetAttributeCaptureDefinitions()`로 읽어 캡처 컨테이너에 등록한다 → [capture](capture.md).
 - **`GameplayEffectExecutionParameters`**(입력) — `TargetAsc` · `SourceAsc` · `Spec`, `AttemptCalculateCapturedAttributeMagnitude(def, 평가 파라미터, out)` / `...BaseValue(def, out)`.
 - **`GameplayEffectExecutionOutput`**(출력) — `AddOutputModifier(handle, magnitude, op)`. 출력은 일반 Modifier와 같은 `InternalExecuteMod` 경로를 탄다. Execution마다 끝나는 즉시 반영돼 뒤 Execution이 앞 결과를 본다.
 
@@ -152,11 +152,10 @@ public sealed class DamageExecution : GameplayEffectExecution
 {
     private static readonly GameplayEffectAttributeCaptureDefinition AttackDef =
         new(CharacterAttributeSet.AttackAttribute, AttributeCaptureSource.Source, true);
-    private static readonly GameplayEffectAttributeCaptureDefinition[] CaptureDefs = { AttackDef };
 
-    public override ReadOnlySpan<GameplayEffectAttributeCaptureDefinition> Defs()
+    public DamageExecution()
     {
-        return CaptureDefs;
+        RelevantAttributesToCapture.Add(AttackDef);
     }
 
     public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
@@ -172,6 +171,14 @@ public sealed class DamageExecution : GameplayEffectExecution
 ```
 
 > 캡처 조회는 실패 시 `false`+`0`이다 — 반환 bool을 확인하지 않으면 0이 계산에 샌다.
+
+### 계산 클래스 공통 (`GameplayEffectCalculation`, UE: `UGameplayEffectCalculation`)
+
+Execution과 magnitude 계산 클래스는 같은 베이스를 쓴다.
+
+- **캡처 선언** — `RelevantAttributesToCapture`(생성자에서 채움)와 `GetAttributeCaptureDefinitions()`. Spec·에디터(Calculation Modifier 대상 후보)가 이것을 읽는다.
+- **공유 인스턴스** — `GetDefaultObject<T>(type)`가 클래스마다 처음 찾을 때 하나 만들어 두고, 모든 GE·Spec·에디터가 그것을 같이 쓴다(UE: CDO). 그래서 서브클래스 필드에 적용 건마다 달라지는 값을 두지 않는다 — 그런 값은 Spec·실행 파라미터에서 읽는다.
+- **타입 해석** — GE 정의는 AQN 문자열을 들고, 해석한 타입을 정의 옆에 캐시해 문자열이 바뀔 때만 다시 해석한다. 해석 실패 경고도 그때 한 번 남긴다. Execution은 계산 클래스가 빈칸이면 UE처럼 조용히 건너뛰고, 이름이 있는데 해석되지 않으면 Spec이 어느 GE의 몇 번째 Execution인지 경고한다.
 
 ## GE Component
 
