@@ -522,7 +522,7 @@ namespace Test.Editor
             TagContainerAggregator capturedSourceTags = spec.CapturedSourceTags;
             GameplayTagContainer specTags = capturedSourceTags.GetSpecTags();
             GameplayTagContainer actorTags = capturedSourceTags.GetActorTags();
-            GameplayTagContainer aggregatedTags = capturedSourceTags.GetAggregatedTags();
+            IReadOnlyGameplayTagContainer aggregatedTags = capturedSourceTags.GetAggregatedTags();
             check("E-10 Spec 생성: Asset Tags가 Source의 Spec 태그·합친 태그에 들어가고 액터 태그엔 없다", specTags.HasTagExact(tags.Other) && specTags.HasTagExact(tags.Child) && aggregatedTags.HasTagExact(tags.Other) && !actorTags.HasTagExact(tags.Other));
 
             GameplayTagContainer allAssetTags = new GameplayTagContainer();

@@ -76,7 +76,7 @@ namespace Core.AbilitySystem.Effect
 
         /// <summary>필수 태그를 모두 갖고, 금지 태그가 없고, 질의가 비었거나 일치하면 true.</summary>
         /// <remarks>UE: FGameplayTagRequirements::RequirementsMet</remarks>
-        public bool RequirementsMet(GameplayTagContainer container)
+        public bool RequirementsMet(IReadOnlyGameplayTagContainer container)
         {
             bool hasRequired = container.HasAll(_requireTags);
             bool hasIgnored = container.HasAny(_ignoreTags);

@@ -155,7 +155,7 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너의 태그 중 어느 것과든 매칭되는지(이 태그가 그 태그이거나 자식). 대상이 비어 있으면 false.</summary>
         /// <remarks>UE: FGameplayTag::MatchesAny</remarks>
-        public bool MatchesAny(GameplayTagContainer containerToCheck)
+        public bool MatchesAny(IReadOnlyGameplayTagContainer containerToCheck)
         {
             GameplayTagNode tagNode = FindRegisteredNode("MatchesAny");
             if (tagNode == null)
@@ -169,7 +169,7 @@ namespace Core.AbilitySystem.Tag
 
         /// <summary>대상 컨테이너에 이 태그가 명시로 들어 있는지. 대상이 비어 있으면 false.</summary>
         /// <remarks>UE: FGameplayTag::MatchesAnyExact</remarks>
-        public bool MatchesAnyExact(GameplayTagContainer containerToCheck)
+        public bool MatchesAnyExact(IReadOnlyGameplayTagContainer containerToCheck)
         {
             if (containerToCheck.IsEmpty())
             {

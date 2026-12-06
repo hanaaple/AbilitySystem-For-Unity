@@ -173,7 +173,7 @@ namespace Core.AbilitySystem.Effect
 
             if (!_sourceAggregateTagQuery.IsEmpty())
             {
-                GameplayTagContainer sourceAggregateTags = spec.CapturedSourceTags.GetAggregatedTags();
+                IReadOnlyGameplayTagContainer sourceAggregateTags = spec.CapturedSourceTags.GetAggregatedTags();
                 if (!_sourceAggregateTagQuery.Matches(sourceAggregateTags))
                 {
                     return false;

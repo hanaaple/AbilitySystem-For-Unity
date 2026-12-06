@@ -828,7 +828,7 @@ namespace Core.AbilitySystem.Effect
             def.OnExecuted(this, spec);
         }
 
-        private static bool RequirementsMetOrEmpty(GameplayTagRequirements requirements, GameplayTagContainer tags)
+        private static bool RequirementsMetOrEmpty(GameplayTagRequirements requirements, IReadOnlyGameplayTagContainer tags)
         {
             return requirements == null || requirements.IsEmpty() || requirements.RequirementsMet(tags);
         }

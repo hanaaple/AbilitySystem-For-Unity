@@ -46,12 +46,12 @@ namespace Core.AbilitySystem.Effect
 
             /// <summary>Source·Target 태그 조건을 모두 만족하는지 판정해 담는다. 조건이 없거나 비었으면 만족으로 본다.</summary>
             /// <remarks>UE: FAggregatorMod::UpdateQualifies</remarks>
-            public void UpdateQualifies(GameplayTagContainer sourceTags, GameplayTagContainer targetTags)
+            public void UpdateQualifies(IReadOnlyGameplayTagContainer sourceTags, IReadOnlyGameplayTagContainer targetTags)
             {
                 _isQualified = RequirementsMet(SourceTagReqs, sourceTags) && RequirementsMet(TargetTagReqs, targetTags);
             }
 
-            private static bool RequirementsMet(GameplayTagRequirements requirements, GameplayTagContainer tags)
+            private static bool RequirementsMet(GameplayTagRequirements requirements, IReadOnlyGameplayTagContainer tags)
             {
                 if (requirements == null || requirements.IsEmpty())
                 {
