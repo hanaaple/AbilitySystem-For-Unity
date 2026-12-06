@@ -42,7 +42,8 @@ GE Modifier와 Execution의 Calculation Modifier가 같은 구조체를 쓴다.
 - **선언:** 서브클래스가 생성자에서 캡처할 어트리뷰트를 `RelevantAttributesToCapture`에 넣고(Execution과 같은 베이스 — 아래 '계산 클래스 공통'), `CalculateBaseMagnitude(spec)`에서 `GetCapturedAttributeMagnitude`로 캡처값을 읽어 기본 값을 낸다. Spec은 이 캡처 정의를 다른 magnitude 캡처와 같이 등록하므로 snapshot/live·재계산이 AttributeBased와 같다 → [capture](capture.md).
 - **저장·인스턴스:** GE에는 Execution처럼 타입 이름만 저장하고, 계산은 클래스당 하나뿐인 공유 인스턴스가 한다 — 아래 '계산 클래스 공통'.
 - **오류:** 계산 클래스가 비었거나 해석할 수 없으면 계산 실패 → 0 + 경고(UE는 클래스가 있다고 가정).
-- **UE와 다른 점:** 외부 의존 재계산(`GetExternalModifierDependencyMulticast` — 어트리뷰트가 아닌 조건이 바뀌면 활성 GE를 다시 계산)이 없다. 재계산은 캡처한 어트리뷰트가 바뀔 때만 일어난다. Blueprint 편의 함수(`K2_GetCapturedAttributeMagnitude`·SetByCaller·태그 조회)도 없다 — C#에선 Spec을 바로 읽는다.
+- **조회 함수:** 서브클래스는 UE와 같은 이름의 protected 함수로 Spec을 읽는다 — `GetCapturedAttributeMagnitude`, `GetSetByCallerMagnitudeByTag`, `GetSource/Target{Aggregated,Actor,Spec}Tags`. 태그 조회는 읽기 전용 컨테이너(`IReadOnlyGameplayTagContainer`)를 돌려준다 → [gameplay-tag](gameplay-tag.md#4-컨테이너).
+- **UE와 다른 점:** 외부 의존 재계산(`GetExternalModifierDependencyMulticast` — 어트리뷰트가 아닌 조건이 바뀌면 활성 GE를 다시 계산)이 없다. 재계산은 캡처한 어트리뷰트가 바뀔 때만 일어난다. 이름 키 SetByCaller 조회(`GetSetByCallerMagnitudeByName` — Spec에 이름 키가 없다)와 Blueprint 전용 `K2_GetCapturedAttributeMagnitude`도 없다.
 
 magnitude는 **적용 시 Target 캡처 직후**와 **주기 실행마다** `CalculateModifierMagnitudes`가 채운다. 지속형에서 캡처 대상이 바뀌면 aggregator가 다시 계산한다 → [aggregator](aggregator.md). SetByCaller 값은 적용 전에 Spec에 넣고(`SetSetByCallerMagnitude`), 이미 걸린 GE는 ASC `UpdateActiveGameplayEffectSetByCallerMagnitude(s)`로 바꾸면 다시 계산한다.
 
@@ -222,7 +223,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `FActiveGameplayEffect` | `ActiveGameplayEffect` | 적용 시각 기반 수명. UE의 GE별 타이머 대신 컨테이너 Tick 한 루프에서, 타이머처럼 예약 시각을 넘으면 실행·만료 |
 | `FGameplayModifierInfo` / `FGameplayEffectModifierMagnitude` | `GameplayModifier` / `GameplayEffectModifierMagnitude` | 연산 6종으로 축소 |
 | `UGameplayEffectExecutionCalculation` + `FGameplayEffectExecutionDefinition` | `GameplayEffectExecution` + `GameplayEffectExecutionDefinition` | SO가 임의 클래스를 못 담아 AQN으로 저장. `PassedInTags`·Conditional GE·Transient 집계기 없음 |
-| `UGameplayModMagnitudeCalculation` + `FCustomCalculationBasedFloat` | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedFloat` | Execution처럼 AQN으로 저장. 네트워크 권한·Blueprint 편의 함수 없음 |
+| `UGameplayModMagnitudeCalculation` + `FCustomCalculationBasedFloat` | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedFloat` | Execution처럼 AQN으로 저장. 외부 의존 재계산·이름 키 SetByCaller 조회·Blueprint 전용 함수·네트워크 권한 없음 |
 | `UGameplayEffectComponent` | `GameplayEffectComponent` | 같은 훅 지점 |
 | 스택(`StackingType`·갱신 정책·스택 수) | 스택 수 1 | 합치기·시간 갱신·Spec 교체 |
 | `FGameplayEffectQuery` | `GameplayEffectQuery` | 블루프린트 델리게이트·서버 권한 검사 없음 |
