@@ -313,7 +313,7 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
-        /// Spec을 Owner에게 적용한다. Instant는 즉시 실행 후 Invalid Handle 반환, Duration/Infinite는 핸들 반환.
+        /// Spec을 Owner에게 적용한다. Instant는 즉시 실행 후 Invalid Handle 반환, Duration/Infinite는 핸들 반환 — 거부되거나 적용 중에 GE가 지워졌으면 Invalid.
         /// 적용 경계에서 spec을 한 번 복제해 Target(Owner)을 캡처한다 — 같은 spec을 여러 대상에 적용해도 캡처값이 섞이지 않고, 한 복사본이 캡처→실행→저장을 관통한다.
         /// </summary>
         public ActiveGameplayEffectHandle ApplyGameplayEffectSpec(GameplayEffectSpec spec)
@@ -356,7 +356,7 @@ namespace Core.AbilitySystem.Effect
             _activeGameplayEffects.Add(active.Handle, active);
 
             // UE는 새로 만들 때도 스택 수 0에서 넘치는지 처리한다 — 상한과 상관없이 OverflowEffects를 걸고, 거부되면 효과를 건 적 없는 이 GE를 지우거나(Clear) 남긴 채 실패한다
-            if (!HandleActiveGameplayEffectStackOverflow(active, 0, appliedSpec))
+            if (!HandleActiveGameplayEffectStackOverflow(active, 0, appliedSpec) || !_activeGameplayEffects.ContainsKey(active.Handle))
             {
                 return ActiveGameplayEffectHandle.Invalid;
             }

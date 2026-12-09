@@ -75,16 +75,14 @@ namespace Core.AbilitySystem
             _activatableAbilities.RegisterWithOwner(this);
 
             InitAbilityGameObjectInfo(gameObject, gameObject);
-        }
 
-        private void Update()
-        {
-            _activeGameplayEffectsContainer.Tick();
+            AbilitySystemTicker.Register(this);
         }
 
         /// <remarks>UE: UAbilitySystemComponent::OnComponentDestroyed</remarks>
         private void OnDestroy()
         {
+            AbilitySystemTicker.Unregister(this);
             DestroyActiveState();
 
             _spawnedAttributeSets.Clear();
@@ -707,6 +705,12 @@ namespace Core.AbilitySystem
         internal void NotifyAnyGameplayEffectRemoved(ActiveGameplayEffect removedEffect)
         {
             OnAnyGameplayEffectRemoved?.Invoke(removedEffect);
+        }
+
+        /// <summary>활성 GE의 주기 실행·만료를 처리한다. <see cref="AbilitySystemTicker"/>가 프레임마다 부른다 — 이 ASC가 꺼져 있어도.</summary>
+        internal void TickActiveGameplayEffects()
+        {
+            _activeGameplayEffectsContainer.Tick();
         }
 
         /// <remarks>UE: UAbilitySystemComponent::OnGameplayEffectAppliedToSelf</remarks>
