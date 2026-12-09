@@ -11,8 +11,6 @@ namespace Core.Common.Editor
     [CustomPropertyDrawer(typeof(ConditionalShowAttribute))]
     public sealed class ConditionalShowDrawer : PropertyDrawer
     {
-        private const string ArrayElementMarker = ".Array.data[";
-
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
             if (!IsConditionMet(property, (ConditionalShowAttribute)attribute))
@@ -117,16 +115,10 @@ namespace Core.Common.Editor
             }
         }
 
-        // 배열 필드에 붙은 속성은 요소마다 그려지므로(경로 끝이 .Array.data[i]) 배열 필드 자신의 형제를 찾는다.
+        // 속성은 목록째 걸리므로(applyToCollection) 받은 프로퍼티가 곧 필드 자신이다.
         private static SerializedProperty FindSibling(SerializedProperty property, string siblingName)
         {
             string path = property.propertyPath;
-            int arrayIndex = path.LastIndexOf(ArrayElementMarker, StringComparison.Ordinal);
-            if (arrayIndex >= 0 && path.EndsWith("]", StringComparison.Ordinal))
-            {
-                path = path[..arrayIndex];
-            }
-
             int lastDot = path.LastIndexOf('.');
             string siblingPath = lastDot < 0 ? siblingName : path[..(lastDot + 1)] + siblingName;
             return property.serializedObject.FindProperty(siblingPath);
