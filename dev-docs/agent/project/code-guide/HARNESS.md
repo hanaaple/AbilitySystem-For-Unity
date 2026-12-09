@@ -49,6 +49,12 @@ var expr = new GameplayTagQueryExpression().AnyTagsMatch().AddTags(tags);
 
 ---
 
+## 편집 도구
+
+- 코드 파일 줄 끝은 CRLF다(`.editorconfig`). Git Bash의 `sed -i`는 CRLF를 LF로 바꾼다 — `.cs`는 Edit 도구나 줄 끝을 유지하는 스크립트로 고치고, 고친 뒤 `file <경로>`로 `CRLF line terminators`를 확인한다.
+
+---
+
 ## 관련 문서 (Indexing)
 
 **스타일 규약** (`dev-docs/project/`)
