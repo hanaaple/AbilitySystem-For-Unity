@@ -116,6 +116,7 @@ namespace Test.Editor
                 RunEditorChecks(asc, Check);
                 RunDemoDeclarationChecks(Check);
                 RunMagnitudeCalculationChecks(asc, Check);
+                RunExecutionStackChecks(asc, Check);
             }
             catch (Exception e)
             {
@@ -258,6 +259,22 @@ namespace Test.Editor
             check($"I-11 MMC Modifier GE 두 번 적용 → 생성 추가 0(실제 {constructed}), Speed 10(실제 {current})", constructed == 0 && CountingCalculation.ConstructedCount == 1 && Approx(current, 10f));
             asc.RemoveActiveGameplayEffect(first);
             asc.RemoveActiveGameplayEffect(second);
+            UnityEngine.Object.DestroyImmediate(ge);
+        }
+
+        // UE ExecuteActiveEffectsFrom(GameplayEffect.cpp:3153-3162) — Execution 출력 modifier도 스택 수만큼 쌓는다
+        private static void RunExecutionStackChecks(AbilitySystemComponent asc, Action<string, bool> check)
+        {
+            GameplayAttributeHandle speed = CharacterAttributeSet.SpeedAttribute;
+            asc.SetAttributeBaseValue(speed, 0f);
+            GameplayEffectAsset ge = MakeGameplayEffect(MakeExecution(typeof(SecondExecution).AssemblyQualifiedName));
+
+            GameplayEffectSpec spec = asc.MakeOutgoingSpec(ge, default, 1f);
+            spec.SetStackCount(3);
+            asc.ApplyGameplayEffectSpecToSelf(spec);
+            check($"I-12 스택 수 3인 Spec 실행 → Execution 출력(+100)도 3배, Speed 300 (실제 {asc.GetAttributeBaseValue(speed)})", Approx(asc.GetAttributeBaseValue(speed), 300f));
+
+            asc.SetAttributeBaseValue(speed, 0f);
             UnityEngine.Object.DestroyImmediate(ge);
         }
 

@@ -75,6 +75,9 @@ namespace Test.Editor
                 RunEffectQueryChecks(asc, assetTags, Check);
                 RunRemoveOtherChecks(asc, assetTags, Check);
                 RunStackingChecks(asc, grantedTag, Check);
+                RunStackExpirationChecks(asc, grantedTag, Check);
+                RunStackOverflowChecks(asc, grantedTag, assetTags, Check);
+                RunStackCountChecks(asc, grantedTag, Check);
             }
             catch (Exception e)
             {
@@ -338,7 +341,7 @@ namespace Test.Editor
             UnityEngine.Object.DestroyImmediate(periodic);
         }
 
-        // ── S. GE 스택(스택 수 1 — 같은 GE를 다시 걸면 새로 만들지 않고 갱신) ──
+        // ── S. GE 스택(같은 GE를 다시 걸면 새로 만들지 않고 스택을 더하고 갱신) ──
         private static void RunStackingChecks(AbilitySystemComponent asc, GameplayTag grantedTag, Action<string, bool> check)
         {
             ActiveGameplayEffectsContainer container = GetContainer(asc);
@@ -363,7 +366,7 @@ namespace Test.Editor
                 ActiveGameplayEffectHandle t2 = other.ApplyGameplayEffectToTarget(byTarget, asc);
                 check("S-2 ByTarget: 다른 시전자가 다시 걸어도 같은 핸들·활성 1개", t1.Equals(t2) && CountActive(asc, byTarget) == 1);
                 check("S-3 Refresh: 다시 건 뒤 남은 시간이 처음(4초)으로", Approx(asc.GetActiveGameplayEffect(t1).GetTimeRemaining(container.GetWorldTime()), 4f));
-                check("S-4 modifier·부여 태그는 한 번만(Current 110, 태그 1)", Approx(asc.GetAttributeCurrentValue(health), 110f) && asc.GetTagCount(grantedTag) == 1);
+                check("S-4 스택 2: modifier는 스택 수만큼(Current 120), 부여 태그는 GE 하나라 1", asc.GetCurrentStackCount(t1) == 2 && Approx(asc.GetAttributeCurrentValue(health), 120f) && asc.GetTagCount(grantedTag) == 1);
                 AdvanceTime(container, 3.5f);
                 check("S-5 처음 적용 기준(6.5초)이 아니라 갱신 기준이라 아직 걸려 있음", asc.GetActiveGameplayEffect(t1) != null);
                 AdvanceTime(container, 1f);
@@ -391,11 +394,11 @@ namespace Test.Editor
                 ActiveGameplayEffectHandle p1 = asc.ApplyGameplayEffectToSelf(periodic);
                 AdvanceTime(container, 0.5f);
                 asc.ApplyGameplayEffectToSelf(periodic);
-                check("S-9 주기 리셋: 다시 걸면 적용 시 실행을 또 함(Base 120)", Approx(asc.GetAttributeBaseValue(health), 120f));
+                check("S-9 주기 리셋: 다시 걸면 적용 시 실행을 스택 2로 또 함(110 + 20 = Base 130)", Approx(asc.GetAttributeBaseValue(health), 130f));
                 AdvanceTime(container, 0.6f);
-                check("S-10 리셋한 뒤 1초가 안 지나 주기 실행 없음(Base 120)", Approx(asc.GetAttributeBaseValue(health), 120f));
+                check("S-10 리셋한 뒤 1초가 안 지나 주기 실행 없음(Base 130)", Approx(asc.GetAttributeBaseValue(health), 130f));
                 AdvanceTime(container, 0.5f);
-                check("S-11 리셋 기준 1초가 지나 주기 실행(Base 130)", Approx(asc.GetAttributeBaseValue(health), 130f));
+                check("S-11 리셋 기준 1초가 지나 스택 2로 주기 실행(Base 150)", Approx(asc.GetAttributeBaseValue(health), 150f));
                 asc.RemoveActiveGameplayEffect(p1);
                 SetBase(asc, health, 100f);
 
@@ -409,6 +412,252 @@ namespace Test.Editor
             {
                 UnityEngine.Object.DestroyImmediate(otherGo);
             }
+        }
+
+        private static void RunStackExpirationChecks(AbilitySystemComponent asc, GameplayTag grantedTag, Action<string, bool> check)
+        {
+            ActiveGameplayEffectsContainer container = GetContainer(asc);
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+
+            GameplayEffectAsset clear = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            ActiveGameplayEffectHandle c1 = asc.ApplyGameplayEffectToSelf(clear);
+            asc.ApplyGameplayEffectToSelf(clear);
+            AdvanceTime(container, 4.1f);
+            bool isDefaultClear = clear.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.ClearEntireStack;
+            check("X-1 기본값 ClearEntireStack: 스택 2여도 4초가 지나면 통째로 끝남 — modifier·태그 거둠", isDefaultClear && asc.GetActiveGameplayEffect(c1) == null && Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0);
+
+            GameplayEffectAsset refresh = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(refresh, "_stackExpirationPolicy", GameplayEffectStackingExpirationPolicy.RefreshDuration);
+            ActiveGameplayEffectHandle f1 = asc.ApplyGameplayEffectToSelf(refresh);
+            AdvanceTime(container, 4.1f);
+            ActiveGameplayEffect refreshed = asc.GetActiveGameplayEffect(f1);
+            bool isRestarted = refreshed != null && Approx(refreshed.GetTimeRemaining(container.GetWorldTime()), 4f);
+            check("X-2 RefreshDuration: 4초가 지나도 남고 남은 시간이 다시 4초 — modifier·태그 유지", isRestarted && Approx(asc.GetAttributeCurrentValue(health), 110f) && asc.GetTagCount(grantedTag) == 1);
+            AdvanceTime(container, 4.1f);
+            check("X-3 RefreshDuration: 한 번 더 지나도 남음", asc.GetActiveGameplayEffect(f1) != null && Approx(asc.GetAttributeCurrentValue(health), 110f));
+            asc.RemoveActiveGameplayEffect(f1);
+            check("X-4 RefreshDuration GE를 직접 지우면 modifier·태그 거둠", asc.GetActiveGameplayEffect(f1) == null && Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0);
+
+            GameplayEffectAsset single = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(single, "_stackExpirationPolicy", GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration);
+            ActiveGameplayEffectHandle g1 = asc.ApplyGameplayEffectToSelf(single);
+            AdvanceTime(container, 4.1f);
+            check("X-5 RemoveSingleStackAndRefreshDuration: 스택 1이면 끝날 때 제거", asc.GetActiveGameplayEffect(g1) == null && Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0);
+
+            ActiveGameplayEffectHandle g2 = asc.ApplyGameplayEffectToSelf(single);
+            asc.ApplyGameplayEffectToSelf(single);
+            AdvanceTime(container, 4.1f);
+            ActiveGameplayEffect oneStackLeft = asc.GetActiveGameplayEffect(g2);
+            bool restarted = oneStackLeft != null && asc.GetCurrentStackCount(g2) == 1 && Approx(oneStackLeft.GetTimeRemaining(container.GetWorldTime()), 4f);
+            check("X-5b RemoveSingleStackAndRefreshDuration 스택 2: 끝나면 스택 하나만 빠지고 지속 시간 다시 4초 — Current 110, 태그 1", restarted && Approx(asc.GetAttributeCurrentValue(health), 110f) && asc.GetTagCount(grantedTag) == 1);
+            AdvanceTime(container, 4.1f);
+            check("X-5c 남은 스택 1도 끝나면 제거 — Current 100, 태그 0", asc.GetActiveGameplayEffect(g2) == null && Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0);
+
+            GameplayEffectAsset noStacking = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+            SetPrivateField(noStacking, "_stackExpirationPolicy", GameplayEffectStackingExpirationPolicy.RefreshDuration);
+            ActiveGameplayEffectHandle n1 = asc.ApplyGameplayEffectToSelf(noStacking);
+            AdvanceTime(container, 4.1f);
+            check("X-6 Stacking None이어도 RefreshDuration이면 남음(UE CheckDuration은 스택 종류를 보지 않음)", asc.GetActiveGameplayEffect(n1) != null);
+            asc.RemoveActiveGameplayEffect(n1);
+
+            GameplayEffectAsset periodic = MakePeriodicEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 10f));
+            SetPrivateField(periodic, "_duration", 4f);
+            SetPrivateField(periodic, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(periodic, "_stackExpirationPolicy", GameplayEffectStackingExpirationPolicy.RefreshDuration);
+            SetBase(asc, health, 100f);
+            ActiveGameplayEffectHandle p1 = asc.ApplyGameplayEffectToSelf(periodic);
+            AdvanceTime(container, 4.1f);
+            check("X-7 주기 + RefreshDuration: 4초가 지나도 남고 적용 1 + 주기 4회(Base 150)", asc.GetActiveGameplayEffect(p1) != null && Approx(asc.GetAttributeBaseValue(health), 150f));
+            AdvanceTime(container, 0.95f);
+            check("X-8 RefreshDuration은 주기 시계를 건드리지 않음 — 5초 실행이 그대로(Base 160)", Approx(asc.GetAttributeBaseValue(health), 160f));
+            asc.RemoveActiveGameplayEffect(p1);
+            SetBase(asc, health, 100f);
+
+            UnityEngine.Object.DestroyImmediate(clear);
+            UnityEngine.Object.DestroyImmediate(refresh);
+            UnityEngine.Object.DestroyImmediate(single);
+            UnityEngine.Object.DestroyImmediate(noStacking);
+            UnityEngine.Object.DestroyImmediate(periodic);
+        }
+
+        // 기대값은 UE 5.8 코드대로(유저 확정) — 새로 만들 때도 overflow 처리(GameplayEffect.cpp:4360), 합칠 때는 상한에 찼거나 넘칠 때(:4239-4245), 처리 함수 :3701
+        private static void RunStackOverflowChecks(AbilitySystemComponent asc, GameplayTag grantedTag, AssetTestTags tags, Action<string, bool> check)
+        {
+            ActiveGameplayEffectsContainer container = GetContainer(asc);
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            var created = new List<GameplayEffectAsset>();
+
+            GameplayEffectAsset burst = MakeGameplayEffect(GameplayEffectType.Instant, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 5f));
+            created.Add(burst);
+
+            GameplayEffectAsset MakeOverflowEffect(int stackLimit, bool withBurst, bool deny, bool clear)
+            {
+                GameplayEffectAsset ge = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+                SetPrivateField(ge, "_stackLimitCount", stackLimit);
+                SetPrivateField(ge, "_overflowEffects", withBurst ? new List<GameplayEffectAsset> { burst } : new List<GameplayEffectAsset>());
+                SetPrivateField(ge, "_denyOverflowApplication", deny);
+                SetPrivateField(ge, "_clearStackOnOverflow", clear);
+                created.Add(ge);
+                return ge;
+            }
+
+            void Reset(ActiveGameplayEffectHandle handle)
+            {
+                asc.RemoveActiveGameplayEffect(handle);
+                SetBase(asc, health, 100f);
+            }
+
+            SetBase(asc, health, 100f);
+
+            GameplayEffectAsset unlimited = MakeOverflowEffect(0, true, false, false);
+            ActiveGameplayEffectHandle u1 = asc.ApplyGameplayEffectToSelf(unlimited);
+            bool burstOnFirst = u1.IsValid && Approx(asc.GetAttributeBaseValue(health), 105f) && Approx(asc.GetAttributeCurrentValue(health), 115f);
+            ActiveGameplayEffectHandle u2 = asc.ApplyGameplayEffectToSelf(unlimited);
+            check("O-1 상한 0: 처음 걸 때 OverflowEffects 실행(Base 105), 다시 걸면 스택 2이고 overflow 아님(Base 105 그대로, 같은 핸들)", burstOnFirst && u1.Equals(u2) && asc.GetCurrentStackCount(u1) == 2 && Approx(asc.GetAttributeBaseValue(health), 105f));
+            Reset(u1);
+
+            GameplayEffectAsset limitOne = MakeOverflowEffect(1, true, false, false);
+            ActiveGameplayEffectHandle l1 = asc.ApplyGameplayEffectToSelf(limitOne);
+            AdvanceTime(container, 1f);
+            ActiveGameplayEffectHandle l2 = asc.ApplyGameplayEffectToSelf(limitOne);
+            bool refreshed = asc.GetActiveGameplayEffect(l1) != null && Approx(asc.GetActiveGameplayEffect(l1).GetTimeRemaining(container.GetWorldTime()), 4f);
+            check("O-2 상한 1: 처음·다시 걸 때 모두 OverflowEffects 실행(Base 110), 거부 없음이라 시간 갱신, 스택은 1 그대로", l1.Equals(l2) && Approx(asc.GetAttributeBaseValue(health), 110f) && refreshed && asc.GetCurrentStackCount(l1) == 1);
+            Reset(l1);
+
+            GameplayEffectAsset limitTwo = MakeOverflowEffect(2, true, false, false);
+            ActiveGameplayEffectHandle t1 = asc.ApplyGameplayEffectToSelf(limitTwo);
+            asc.ApplyGameplayEffectToSelf(limitTwo);
+            bool notOverflowAtTwo = asc.GetCurrentStackCount(t1) == 2 && Approx(asc.GetAttributeBaseValue(health), 105f);
+            asc.ApplyGameplayEffectToSelf(limitTwo);
+            check("O-3 상한 2: 두 번째는 스택 2로 넘치지 않고(Base 105), 세 번째는 상한에 차 있어 overflow(Base 110) — 스택 2 그대로", notOverflowAtTwo && Approx(asc.GetAttributeBaseValue(health), 110f) && asc.GetCurrentStackCount(t1) == 2);
+            Reset(t1);
+
+            ActiveGameplayEffectHandle w1 = asc.ApplyGameplayEffectToSelf(limitTwo);
+            GameplayEffectSpec tripleSpec = asc.MakeOutgoingSpec(limitTwo, default, 1f);
+            tripleSpec.SetStackCount(3);
+            asc.ApplyGameplayEffectSpecToSelf(tripleSpec);
+            check("O-3b 상한 2, 스택 1에 스택 3짜리를 걸면 넘쳐 overflow(Base 110) 뒤 상한까지만 — 스택 2, Current 130", Approx(asc.GetAttributeBaseValue(health), 110f) && asc.GetCurrentStackCount(w1) == 2 && Approx(asc.GetAttributeCurrentValue(health), 130f));
+            Reset(w1);
+
+            ActiveGameplayEffectHandle w2 = asc.ApplyGameplayEffectSpecToSelf(tripleSpec);
+            check("O-3c 상한 2, 스택 3짜리로 새로 걸면 상한까지만 — 스택 2, Current 125(Base 105)", asc.GetCurrentStackCount(w2) == 2 && Approx(asc.GetAttributeBaseValue(health), 105f) && Approx(asc.GetAttributeCurrentValue(health), 125f));
+            Reset(w2);
+
+            GameplayEffectAsset deny = MakeOverflowEffect(1, false, true, false);
+            ActiveGameplayEffectHandle d1 = asc.ApplyGameplayEffectToSelf(deny);
+            AdvanceTime(container, 1f);
+            ActiveGameplayEffectHandle d2 = asc.ApplyGameplayEffectToSelf(deny);
+            ActiveGameplayEffect denied = asc.GetActiveGameplayEffect(d1);
+            bool notRefreshed = denied != null && Approx(denied.GetTimeRemaining(container.GetWorldTime()), 3f);
+            check("O-4 상한 1 + Deny: 처음은 걸리고, 다시 걸면 거부(Invalid) — 시간 갱신 없음(남은 3초)", d1.IsValid && !d2.IsValid && notRefreshed && CountActive(asc, deny) == 1);
+            Reset(d1);
+
+            GameplayEffectAsset denyClear = MakeOverflowEffect(1, true, true, true);
+            ActiveGameplayEffectHandle c1 = asc.ApplyGameplayEffectToSelf(denyClear);
+            check("O-5 상한 1 + Deny + Clear: 처음 걸자마자 지워지고 거부 — OverflowEffects만 실행(Base·Current 105, 태그 0)", !c1.IsValid && CountActive(asc, denyClear) == 0 && IsBaseAndCurrent(asc, health, 105f) && asc.GetTagCount(grantedTag) == 0);
+            SetBase(asc, health, 100f);
+
+            GameplayEffectAsset denyUnlimited = MakeOverflowEffect(0, false, true, false);
+            ActiveGameplayEffectHandle z1 = asc.ApplyGameplayEffectToSelf(denyUnlimited);
+            ActiveGameplayEffect leftover = null;
+            foreach (ActiveGameplayEffect active in asc.GetActiveGameplayEffects())
+            {
+                if (active.Spec.Definition == denyUnlimited)
+                {
+                    leftover = active;
+                }
+            }
+
+            bool leftInhibited = leftover != null && leftover.IsInhibited && Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0;
+            check("O-6 상한 0 + Deny: 처음 걸 때 거부(Invalid)되지만 GE는 효과 없이 꺼진 채 남음", !z1.IsValid && leftInhibited);
+            if (leftover != null)
+            {
+                asc.RemoveActiveGameplayEffect(leftover.Handle);
+            }
+
+            check("O-6b 남은 GE를 지워도 효과를 건 적이 없어 그대로(Current 100, 태그 0)", Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0);
+
+            GameplayEffectAsset original = MakeGameplayEffect(GameplayEffectType.Infinite, new GameplayEffectComponent[] { MakeAssetTagsComponent(tags.Parent) }, MakeModifier(health, 1f));
+            original.OnGameplayEffectChanged();
+            GameplayEffectAsset linkedDef = MakeGameplayEffect(GameplayEffectType.Instant, new GameplayEffectComponent[] { MakeAssetTagsComponent(tags.Other) }, MakeModifier(health, 1f));
+            linkedDef.OnGameplayEffectChanged();
+            created.Add(original);
+            created.Add(linkedDef);
+            GameplayEffectSpec originalSpec = asc.MakeOutgoingSpec(original, default, 3f);
+            originalSpec.SetSetByCallerMagnitude(tags.Child, 7f);
+            var linkedSpec = new GameplayEffectSpec(linkedDef, originalSpec);
+            bool carried = Approx(linkedSpec.Level, 3f) && Approx(linkedSpec.GetSetByCallerMagnitude(tags.Child, false), 7f) && linkedSpec.Context.GetInstigator() == asc;
+            check("O-7 이어 거는 Spec: 레벨·SetByCaller·시전자 그대로, Spec 태그는 원래 GE의 Asset Tags 빼고 새 GE 것만({Other})", carried && IsExactly(linkedSpec.CapturedSourceTags.GetSpecTags(), tags.Other));
+
+            SetBase(asc, health, 100f);
+            foreach (GameplayEffectAsset ge in created)
+            {
+                UnityEngine.Object.DestroyImmediate(ge);
+            }
+        }
+
+        // ── K. 스택 수 — 더하기·빼기·알림·magnitude 쌓기 ──
+        private static void RunStackCountChecks(AbilitySystemComponent asc, GameplayTag grantedTag, Action<string, bool> check)
+        {
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            SetBase(asc, health, 100f);
+
+            GameplayEffectAsset stacking = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            var query = new GameplayEffectQuery { EffectDefinition = stacking };
+
+            ActiveGameplayEffectHandle h1 = asc.ApplyGameplayEffectToSelf(stacking);
+
+            var stackEvents = new List<(int New, int Old)>();
+            ActiveGameplayEffectEvents eventSet = asc.GetActiveEffectEventSet(h1);
+            eventSet.OnStackChanged += (handle, newCount, oldCount) => stackEvents.Add((newCount, oldCount));
+
+            int newOrRemovedEvents = 0;
+            var anyChangeCounts = new List<int>();
+            OnGameplayEffectTagCountChanged onNewOrRemoved = (tag, count) => newOrRemovedEvents++;
+            OnGameplayEffectTagCountChanged onAnyChange = (tag, count) => anyChangeCounts.Add(count);
+            asc.RegisterGameplayTagEvent(grantedTag, onNewOrRemoved, GameplayTagEventType.NewOrRemoved);
+            asc.RegisterGameplayTagEvent(grantedTag, onAnyChange, GameplayTagEventType.AnyCountChange);
+
+            asc.ApplyGameplayEffectToSelf(stacking);
+            asc.ApplyGameplayEffectToSelf(stacking);
+            check("K-1 같은 GE 세 번 → 스택 3, modifier 3배(Current 130), 켜진 GE 스택 합 3", asc.GetCurrentStackCount(h1) == 3 && Approx(asc.GetAttributeCurrentValue(health), 130f) && asc.GetAggregatedStackCount(query) == 3);
+            check("K-2 부여 태그 개수는 GE 하나라 1 — 생김·없어짐 이벤트 0, 개수 변화 이벤트는 스택이 바뀔 때마다 개수 1로", asc.GetTagCount(grantedTag) == 1 && newOrRemovedEvents == 0 && anyChangeCounts.Count == 2 && anyChangeCounts.TrueForAll(count => count == 1));
+            check("K-3 OnStackChanged(새, 이전) — (2, 1), (3, 2)", stackEvents.Count == 2 && stackEvents[0] == (2, 1) && stackEvents[1] == (3, 2));
+
+            bool removedOne = asc.RemoveActiveGameplayEffect(h1, 1);
+            check("K-4 스택 하나만 빼기 → true, 스택 2, Current 120, OnStackChanged(2, 3)", removedOne && asc.GetCurrentStackCount(h1) == 2 && Approx(asc.GetAttributeCurrentValue(health), 120f) && stackEvents.Count == 3 && stackEvents[2] == (2, 3));
+            int removedCount = asc.RemoveActiveEffects(query, 1);
+            check("K-5 질의로 스택 하나씩 빼기 → GE 1개, 스택 1, Current 110", removedCount == 1 && asc.GetCurrentStackCount(h1) == 1 && Approx(asc.GetAttributeCurrentValue(health), 110f));
+            asc.RemoveActiveGameplayEffect(h1, 5);
+            check("K-6 남은 스택보다 많이 빼면 제거 — Current 100, 태그 0(없어짐 이벤트 1)", asc.GetActiveGameplayEffect(h1) == null && Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0 && newOrRemovedEvents == 1);
+            asc.UnregisterGameplayTagEvent(onNewOrRemoved, grantedTag, GameplayTagEventType.NewOrRemoved);
+            asc.UnregisterGameplayTagEvent(onAnyChange, grantedTag, GameplayTagEventType.AnyCountChange);
+
+            GameplayEffectSpec tripleSpec = asc.MakeOutgoingSpec(stacking, default, 1f);
+            tripleSpec.SetStackCount(3);
+            ActiveGameplayEffectHandle h2 = asc.ApplyGameplayEffectSpecToSelf(tripleSpec);
+            bool createdWithThree = asc.GetCurrentStackCount(h2) == 3 && Approx(asc.GetAttributeCurrentValue(health), 130f);
+            asc.ApplyGameplayEffectSpecToSelf(tripleSpec);
+            check("K-7 스택 수 3인 Spec으로 새로 걸면 스택 3(Current 130), 한 번 더 걸면 6(Current 160)", createdWithThree && asc.GetCurrentStackCount(h2) == 6 && Approx(asc.GetAttributeCurrentValue(health), 160f));
+            asc.RemoveActiveGameplayEffect(h2);
+
+            GameplayEffectAsset instant = MakeGameplayEffect(GameplayEffectType.Instant, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 5f));
+            GameplayEffectSpec instantSpec = asc.MakeOutgoingSpec(instant, default, 1f);
+            instantSpec.SetStackCount(3);
+            asc.ApplyGameplayEffectSpecToSelf(instantSpec);
+            check("K-8 Instant도 Spec 스택 수만큼 쌓아 실행(+5 × 3, Base 115)", Approx(asc.GetAttributeBaseValue(health), 115f));
+            SetBase(asc, health, 100f);
+
+            bool stackedByOperation = Approx(GameplayEffectUtilities.ComputeStackedModifierMagnitude(10f, 3, GameplayModifierOperation.AddBase), 30f)
+                && Approx(GameplayEffectUtilities.ComputeStackedModifierMagnitude(1.5f, 2, GameplayModifierOperation.MultiplyAdditive), 2f)
+                && Approx(GameplayEffectUtilities.ComputeStackedModifierMagnitude(1.5f, 2, GameplayModifierOperation.DivideAdditive), 2f)
+                && Approx(GameplayEffectUtilities.ComputeStackedModifierMagnitude(1.5f, 2, GameplayModifierOperation.MultiplyCompound), 2.25f)
+                && Approx(GameplayEffectUtilities.ComputeStackedModifierMagnitude(5f, 3, GameplayModifierOperation.Override), 5f)
+                && Approx(GameplayEffectUtilities.ComputeStackedModifierMagnitude(10f, 0, GameplayModifierOperation.AddBase), 0f);
+            check("K-9 연산별 쌓기 — AddBase 10×3=30, MultiplyAdditive·DivideAdditive 1.5 두 스택=2, MultiplyCompound 1.5²=2.25, Override 그대로, 스택 0이면 0", stackedByOperation);
+
+            UnityEngine.Object.DestroyImmediate(stacking);
+            UnityEngine.Object.DestroyImmediate(instant);
         }
 
         // 4초짜리 Duration GE — modifier(health +10)와 부여 태그 하나

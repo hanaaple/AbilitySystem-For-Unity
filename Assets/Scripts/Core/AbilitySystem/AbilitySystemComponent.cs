@@ -431,6 +431,16 @@ namespace Core.AbilitySystem
             }
         }
 
+        /// <summary>부여 태그를 주는 활성 GE의 스택 수가 바뀌었을 때 쓴다. 태그 개수는 바꾸지 않고 AnyCountChange 구독자에게만 알린다.</summary>
+        /// <remarks>UE: UAbilitySystemComponent::NotifyTagMap_StackCountChange</remarks>
+        internal void NotifyTagMapStackCountChange(GameplayTagContainer container)
+        {
+            foreach (GameplayTag tag in container)
+            {
+                _gameplayTagCountContainer.NotifyStackCountChange(tag);
+            }
+        }
+
         /// <summary>태그 개수가 바뀔 때 부를 콜백을 등록한다. 기본은 태그가 새로 생기거나 완전히 없어질 때만.</summary>
         /// <remarks>UE: UAbilitySystemComponent::RegisterGameplayTagEvent</remarks>
         public void RegisterGameplayTagEvent(GameplayTag tag, OnGameplayEffectTagCountChanged callback, GameplayTagEventType eventType = GameplayTagEventType.NewOrRemoved)
@@ -511,9 +521,12 @@ namespace Core.AbilitySystem
             return target.ApplyGameplayEffectSpecToSelf(spec);
         }
 
-        public bool RemoveActiveGameplayEffect(ActiveGameplayEffectHandle handle)
+        /// <summary>핸들의 활성 GE에서 스택을 <paramref name="stacksToRemove"/>개 뺀다. 0 이하거나 남는 스택이 없으면 GE를 제거한다.</summary>
+        /// <returns>핸들의 활성 GE가 있었는지(스택만 뺐어도 true).</returns>
+        /// <remarks>UE: UAbilitySystemComponent::RemoveActiveGameplayEffect</remarks>
+        public bool RemoveActiveGameplayEffect(ActiveGameplayEffectHandle handle, int stacksToRemove = -1)
         {
-            return _activeGameplayEffectsContainer.RemoveActiveGameplayEffect(handle);
+            return _activeGameplayEffectsContainer.RemoveActiveGameplayEffect(handle, stacksToRemove);
         }
 
         /// <summary>활성 GE를 끄거나 켠다(제거하지 않음). 켜고 끄는 중에 GE가 제거됐으면 Invalid를 돌려준다.</summary>
@@ -559,7 +572,15 @@ namespace Core.AbilitySystem
             return GetActiveEffects(GameplayEffectQuery.MakeQueryMatchAllEffectTags(tags));
         }
 
-        /// <summary>질의에 맞는 켜진 GE 수.</summary>
+        /// <summary>핸들의 활성 GE 스택 수. 활성 GE가 없으면 0.</summary>
+        /// <remarks>UE: UAbilitySystemComponent::GetCurrentStackCount</remarks>
+        public int GetCurrentStackCount(ActiveGameplayEffectHandle handle)
+        {
+            ActiveGameplayEffect active = _activeGameplayEffectsContainer.GetActiveGameplayEffect(handle);
+            return active?.Spec.StackCount ?? 0;
+        }
+
+        /// <summary>질의에 맞는 켜진 GE의 스택 수 합.</summary>
         /// <remarks>UE: UAbilitySystemComponent::GetAggregatedStackCount</remarks>
         public int GetAggregatedStackCount(GameplayEffectQuery query)
         {
@@ -606,9 +627,8 @@ namespace Core.AbilitySystem
             return _activeGameplayEffectsContainer.GetActiveEffectsEndTimeAndDuration(query, out endTime, out duration, new List<AbilitySystemComponent>());
         }
 
-        /// <summary>질의에 맞는 활성 GE를 제거한다.</summary>
-        /// <param name="stacksToRemove">UE 시그니처 자리. GE 스택이 아직 없어 늘 통째로 제거한다.</param>
-        /// <returns>제거한 GE 수.</returns>
+        /// <summary>질의에 맞는 활성 GE에서 스택을 <paramref name="stacksToRemove"/>개씩 뺀다. 0 이하거나 남는 스택이 없으면 GE를 제거한다.</summary>
+        /// <returns>스택을 빼거나 제거한 GE 수.</returns>
         /// <remarks>UE: UAbilitySystemComponent::RemoveActiveEffects</remarks>
         public int RemoveActiveEffects(GameplayEffectQuery query, int stacksToRemove = -1)
         {

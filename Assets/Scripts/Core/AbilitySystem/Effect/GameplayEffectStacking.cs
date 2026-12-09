@@ -29,4 +29,13 @@ namespace Core.AbilitySystem.Effect
         ResetOnSuccessfulApplication,
         NeverReset,
     }
+
+    /// <summary>지속 시간이 끝났을 때 활성 GE를 어떻게 할지.</summary>
+    /// <remarks>UE: EGameplayEffectStackingExpirationPolicy</remarks>
+    public enum GameplayEffectStackingExpirationPolicy
+    {
+        ClearEntireStack,
+        RemoveSingleStackAndRefreshDuration,
+        RefreshDuration,
+    }
 }

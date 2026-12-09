@@ -15,6 +15,8 @@ namespace Core.AbilitySystem.Effect
 
         private readonly List<GameplayModifierEvaluatedData> _outputModifiers;
 
+        // TODO MarkStackCountHandledManually — Execution이 스택 수를 직접 반영했다고 표시해 출력 modifier에 스택 수를 쌓지 않게 한다(지금은 늘 쌓는다)
+
         public IReadOnlyList<GameplayModifierEvaluatedData> OutputModifiers => _outputModifiers ?? (IReadOnlyList<GameplayModifierEvaluatedData>)Array.Empty<GameplayModifierEvaluatedData>();
 
         public GameplayEffectExecutionOutput(int capacity)

@@ -22,6 +22,7 @@ MonoBehaviour:
     _value: 0
   executePeriodicEffectOnApplication: 1
   stackingType: 2
+  _stackLimitCount: 1
   stackDurationRefreshPolicy: 0
   stackPeriodResetPolicy: 0
   modifiers: []

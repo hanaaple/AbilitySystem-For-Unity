@@ -33,14 +33,35 @@ namespace Core.AbilitySystem.Effect
 
         // Instant는 활성 GE로 남지 않아 합칠 대상이 없다.
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)]
-        [Tooltip("같은 GE가 다시 걸릴 때 기존 활성 GE에 합칠지. 합치면 새로 만들지 않고 아래 정책대로 갱신한다(스택 수는 1로 고정).")]
+        [Tooltip("같은 GE가 다시 걸릴 때 기존 활성 GE에 합칠지. 합치면 새로 만들지 않고 스택 수를 더하며 아래 정책대로 갱신한다.")]
         [SerializeField] [FormerlySerializedAs("stackingType")] private GameplayEffectStackingType _stackingType;
+
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
+        [Tooltip("스택 수 상한. 0 이하면 상한 없음.")]
+        [SerializeField] private int _stackLimitCount;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
         [SerializeField] [FormerlySerializedAs("stackDurationRefreshPolicy")] private GameplayEffectStackingDurationPolicy _stackDurationRefreshPolicy;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)] [ConditionalShow(PeriodValuePath, ConditionalOp.Greater, 0f)]
         [SerializeField] [FormerlySerializedAs("stackPeriodResetPolicy")] private GameplayEffectStackingPeriodPolicy _stackPeriodResetPolicy;
+
+        // 만료가 있는 건 Duration뿐이다.
+        [ConditionalShow(nameof(_type), GameplayEffectType.Duration)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
+        [Tooltip("지속 시간이 끝났을 때. ClearEntireStack은 제거, RemoveSingleStackAndRefreshDuration은 스택 하나를 빼고 지속 시간을 다시 시작(마지막 스택이면 제거), RefreshDuration은 제거하지 않고 지속 시간을 다시 시작한다(사실상 무한).")]
+        [SerializeField] private GameplayEffectStackingExpirationPolicy _stackExpirationPolicy;
+
+        // 목록엔 [ConditionalShow]가 원소에만 걸려 목록째 숨기지 못해 늘 보인다.
+        [Tooltip("스택이 상한을 넘을 때 대상에게 거는 GE. 새 적용이 거부돼도 건다.")]
+        [SerializeField] private List<GameplayEffectAsset> _overflowEffects = new();
+
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
+        [Tooltip("true면 상한에서 다시 걸 때 거부한다 — 지속 시간·Spec 갱신이 없다.")]
+        [SerializeField] private bool _denyOverflowApplication;
+
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)] [ConditionalShow(nameof(_denyOverflowApplication))]
+        [Tooltip("true면 거부하면서 기존 GE도 지운다.")]
+        [SerializeField] private bool _clearStackOnOverflow;
 
         [SerializeField] [FormerlySerializedAs("modifiers")] private List<GameplayModifier> _modifiers;
 
@@ -53,7 +74,7 @@ namespace Core.AbilitySystem.Effect
         private readonly GameplayTagContainer _cachedAssetTags = new();
         private readonly GameplayTagContainer _cachedGrantedTags = new();
 
-        // TODO GE 스택 수 2 이상 — StackLimitCount, 스택 수만큼 modifier 세기, 만료 정책(UE StackExpirationPolicy)
+        // TODO bFactorInStackCount — modifier magnitude에 스택 수를 반영할지 고르는 필드(지금은 늘 반영)
 
         // TODO Gameplay Cue
 
@@ -68,11 +89,26 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: UGameplayEffect::StackingType</remarks>
         public GameplayEffectStackingType StackingType => _stackingType;
 
+        /// <remarks>UE: UGameplayEffect::GetStackLimitCount</remarks>
+        public int StackLimitCount => _stackLimitCount;
+
         /// <remarks>UE: UGameplayEffect::StackDurationRefreshPolicy</remarks>
         public GameplayEffectStackingDurationPolicy StackDurationRefreshPolicy => _stackDurationRefreshPolicy;
 
         /// <remarks>UE: UGameplayEffect::StackPeriodResetPolicy</remarks>
         public GameplayEffectStackingPeriodPolicy StackPeriodResetPolicy => _stackPeriodResetPolicy;
+
+        /// <remarks>UE: UGameplayEffect::GetStackExpirationPolicy</remarks>
+        public GameplayEffectStackingExpirationPolicy StackExpirationPolicy => _stackExpirationPolicy;
+
+        /// <remarks>UE: UGameplayEffect::OverflowEffects</remarks>
+        public IReadOnlyList<GameplayEffectAsset> OverflowEffects => _overflowEffects;
+
+        /// <remarks>UE: UGameplayEffect::bDenyOverflowApplication</remarks>
+        public bool DenyOverflowApplication => _denyOverflowApplication;
+
+        /// <remarks>UE: UGameplayEffect::bClearStackOnOverflow</remarks>
+        public bool ClearStackOnOverflow => _clearStackOnOverflow;
         public IReadOnlyList<GameplayModifier> Modifiers => _modifiers;
         public IReadOnlyList<GameplayEffectExecutionDefinition> Executions => _executions;
 

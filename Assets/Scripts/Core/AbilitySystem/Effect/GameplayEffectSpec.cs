@@ -25,6 +25,10 @@ namespace Core.AbilitySystem.Effect
         /// <remarks>UE: FGameplayEffectSpec::GetPeriod</remarks>
         public float Period { get; private set; }
 
+        /// <summary>스택 수. 새 Spec은 1이고, 적용 전에 바꾸면 그만큼 한 번에 쌓인다. modifier magnitude는 이 수만큼 쌓아 적용한다.</summary>
+        /// <remarks>UE: FGameplayEffectSpec::StackCount</remarks>
+        public int StackCount { get; private set; } = 1;
+
         // 정의(Definition.Modifiers)와 평행한 슬롯 배열(Modifiers[i] ↔ Definition.Modifiers[i]).
         // 배열로 노출 — 라이브 재평가 시 슬롯 magnitude를 제자리 갱신해야 하는데 List·IReadOnlyList 인덱서는 값 타입 복사본을 돌려줘 안 먹는다. 배열 교체는 private set으로 막아 평행 인덱스를 지킨다.
         public GameplayModifierSpec[] Modifiers { get; private set; }
@@ -53,6 +57,26 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
+        /// 다른 GE를 따라 거는 Spec. 컨텍스트는 복제하고, Source 태그는 원래 Spec 것에서 원래 GE의 Asset Tags만 빼서 잇고, 레벨·SetByCaller 값은 그대로 받는다.
+        /// </summary>
+        /// <remarks>UE: FGameplayEffectSpec::InitializeFromLinkedSpec</remarks>
+        public GameplayEffectSpec(GameplayEffectAsset definition, GameplayEffectSpec linkedSpec)
+        {
+            Definition = definition;
+            Context = linkedSpec.Context.Duplicate();
+            Level = linkedSpec.Level;
+            Duration = definition.Duration;
+            Period = EvaluatePeriod(definition, Level);
+            _setByCallerTagMagnitudes = new Dictionary<GameplayTag, float>(linkedSpec._setByCallerTagMagnitudes);
+
+            CapturedSourceTags = new TagContainerAggregator(linkedSpec.CapturedSourceTags);
+            GameplayTagContainer specTags = CapturedSourceTags.GetSpecTags();
+            specTags.RemoveTags(linkedSpec.Definition.GetAssetTags());
+
+            Initialize();
+        }
+
+        /// <summary>
         /// 적용 시점에 대상별로 복제하는 복사 생성자 — <see cref="Initialize"/>를 재실행하지 않고(Source 재캡처 없음) 상태만 옮긴다.
         /// 복사 심도: Definition은 공유(불변), Context·Level·Duration은 값 복사, Modifiers는 배열 값 복사(struct 슬롯이라 독립),
         /// CapturedRelevantAttributes·CapturedSourceTags·CapturedTargetTags·SetByCaller 값은 깊은 복사 — 대상별 target 캡처와 활성 GE의 SetByCaller 갱신이 서로 덮어쓰지 않게.
@@ -64,6 +88,7 @@ namespace Core.AbilitySystem.Effect
             Level = other.Level;
             Duration = other.Duration;
             Period = other.Period;
+            StackCount = other.StackCount;
             _setByCallerTagMagnitudes = new Dictionary<GameplayTag, float>(other._setByCallerTagMagnitudes);
 
             // struct 슬롯 배열이라 Clone()=값 복사=독립. magnitude는 target 캡처 후 CalculateModifierMagnitudes가 다시 채운다.
@@ -84,6 +109,21 @@ namespace Core.AbilitySystem.Effect
         public void SetDuration(float newDuration)
         {
             Duration = Mathf.Max(0f, newDuration);
+        }
+
+        /// <summary>스택 수를 바꾼다. 활성 GE의 스택 수는 컨테이너가 바꾼다.</summary>
+        /// <remarks>UE: FGameplayEffectSpec::SetStackCount</remarks>
+        public void SetStackCount(int newStackCount)
+        {
+            StackCount = newStackCount;
+        }
+
+        /// <summary>i번 modifier magnitude를 스택 수만큼 쌓은 값 — aggregator에 거는 값·실행하는 값이다. 한 스택 값은 <see cref="Modifiers"/>에 있다.</summary>
+        /// <remarks>UE: FGameplayEffectSpec::GetModifierMagnitude</remarks>
+        public float GetModifierMagnitude(int modifierIndex)
+        {
+            GameplayModifier modifier = Definition.Modifiers[modifierIndex];
+            return GameplayEffectUtilities.ComputeStackedModifierMagnitude(Modifiers[modifierIndex].EvaluatedMagnitude, StackCount, modifier.Operation);
         }
 
         /// <summary>컨텍스트를 바꾼다. 대상마다 <see cref="GameplayEffectContextHandle.Duplicate"/>한 컨텍스트를 끼워 피격 정보를 따로 담을 때 쓴다.</summary>
