@@ -12,7 +12,7 @@ using UnityEngine;
 namespace Core.AbilitySystem.Effect.Editor
 {
     /// <summary>
-    /// GE 에셋 인스펙터. Modifiers·Executions·Calculation Modifiers 세 목록은 같은 틀로 그린다 —
+    /// GE 에셋 인스펙터. 단순 필드는 기본 그리기(필드 어트리뷰트)에 맡기고, Components·Modifiers·Executions 목록은 같은 틀로 직접 그린다 —
     /// 요소 = 위아래 여백 + 머리 줄(접기 + "대상 — 부가 정보" 요약) + 본문(라벨 열 고정, 값 열은 모든 목록에서 같은 x) + 형제 사이 1px 구분선.
     /// Modifier와 Calculation Modifier 본문은 같은 순서: 대상 → Modifier Op → Modifier Magnitude → Source/Target Tags.
     /// 높이와 그리기는 같은 Layout 함수(draw 플래그)로 계산해 어긋나지 않게 한다.
@@ -20,17 +20,18 @@ namespace Core.AbilitySystem.Effect.Editor
     [CustomEditor(typeof(GameplayEffectAsset))]
     public sealed class GameplayEffectAssetDrawer : UnityEditor.Editor
     {
-        private const string DescriptionPropertyName = "_description";
-        private const string TypePropertyName = "_type";
-        private const string DurationPropertyName = "_duration";
-        private const string PeriodPropertyName = "_period";
-        private const string ExecuteOnApplicationPropertyName = "_executePeriodicEffectOnApplication";
-        private const string StackingTypePropertyName = "_stackingType";
-        private const string StackDurationRefreshPolicyPropertyName = "_stackDurationRefreshPolicy";
-        private const string StackPeriodResetPolicyPropertyName = "_stackPeriodResetPolicy";
+        /// <returns>요소 높이. <paramref name="draw"/>가 false면 그리지 않고 높이만 잰다.</returns>
+        private delegate float ElementLayout(Rect rect, int index, bool draw);
+
+        private const string ScriptPropertyName = "m_Script";
+        private const string ComponentsPropertyName = "_gameplayEffectComponents";
         private const string ModifiersPropertyName = "_modifiers";
         private const string ExecutionsPropertyName = "_executions";
-        private const string ComponentsPropertyName = "_gameplayEffectComponents";
+
+        private const string ComponentsTitle = "Components";
+        private const string ModifiersTitle = "Modifiers";
+        private const string ExecutionsTitle = "Executions";
+
         private const string ComponentClassSuffix = "GameplayEffectComponent";
 
         // GameplayModifier 필드. 대상 어트리뷰트(GameplayAttribute)의 Set/Attribute 팝업은 그 전용 드로어가 그리고, 여기선 요약을 위해 중첩 경로로 읽는다.
@@ -50,6 +51,7 @@ namespace Core.AbilitySystem.Effect.Editor
         private const string SourceTagsPropertyName = "_sourceTags";
         private const string TargetTagsPropertyName = "_targetTags";
 
+        private const float ListGap = 6f;                 // 기본 필드와 목록, 목록과 목록 사이
         private const float LineGap = 4f;                 // 본문 줄 사이
         private const float SectionGap = 8f;              // 묶음(대상 / Magnitude / Tags) 사이
         private const float ElementVerticalPadding = 6f;  // 요소 위아래 여백
@@ -67,6 +69,11 @@ namespace Core.AbilitySystem.Effect.Editor
         private const float NestedSeparatorGap = 8f;
         private const float RemoveButtonWidth = 22f;
         private const float AddButtonWidth = 150f;
+
+        private const string SummarySeparator = "   —   ";
+
+        // 목록 셋은 직접 그리고, 나머지 필드는 기본 그리기에 맡긴다(표시 조건·툴팁·제목은 필드 어트리뷰트가 정한다).
+        private static readonly string[] DirectlyDrawnPropertyNames = { ScriptPropertyName, ComponentsPropertyName, ModifiersPropertyName, ExecutionsPropertyName };
 
         private static readonly Color SeparatorColor = new(0.35f, 0.35f, 0.35f, 0.6f);
         private static readonly Color NestedFillColor = new(0f, 0f, 0f, 0.06f);
@@ -87,93 +94,38 @@ namespace Core.AbilitySystem.Effect.Editor
 
         private static readonly string[] OperationPopupOptions = OperationValues.Select(op => OperationDisplayNames[op]).ToArray();
 
-        private const string SummarySeparator = "   —   ";
-
-        private SerializedProperty _description;
-        private SerializedProperty _type;
-        private SerializedProperty _duration;
-        private SerializedProperty _period;
-        private SerializedProperty _executeOnApplication;
-        private SerializedProperty _stackingType;
-        private SerializedProperty _stackDurationRefreshPolicy;
-        private SerializedProperty _stackPeriodResetPolicy;
+        private SerializedProperty _components;
         private SerializedProperty _modifiers;
         private SerializedProperty _executions;
-        private SerializedProperty _components;
 
+        private ReorderableList _componentList;
         private ReorderableList _modifierList;
         private ReorderableList _executionList;
-        private ReorderableList _componentList;
 
         private void OnEnable()
         {
-            _description = serializedObject.FindProperty(DescriptionPropertyName);
-            _type = serializedObject.FindProperty(TypePropertyName);
-            _duration = serializedObject.FindProperty(DurationPropertyName);
-            _period = serializedObject.FindProperty(PeriodPropertyName);
-            _executeOnApplication = serializedObject.FindProperty(ExecuteOnApplicationPropertyName);
-            _stackingType = serializedObject.FindProperty(StackingTypePropertyName);
-            _stackDurationRefreshPolicy = serializedObject.FindProperty(StackDurationRefreshPolicyPropertyName);
-            _stackPeriodResetPolicy = serializedObject.FindProperty(StackPeriodResetPolicyPropertyName);
+            _components = serializedObject.FindProperty(ComponentsPropertyName);
             _modifiers = serializedObject.FindProperty(ModifiersPropertyName);
             _executions = serializedObject.FindProperty(ExecutionsPropertyName);
-            _components = serializedObject.FindProperty(ComponentsPropertyName);
 
+            BuildComponentList();
             BuildModifierList();
             BuildExecutionList();
-            BuildComponentList();
         }
 
         public override void OnInspectorGUI()
         {
             serializedObject.Update();
 
-            EditorGUILayout.PropertyField(_description);
-            EditorGUILayout.Space(6f);
-            DrawDurationPolicy();
-            EditorGUILayout.Space(6f);
-            DrawStacking();
-            EditorGUILayout.Space(6f);
-            DrawCollapsibleList(_componentList, _components, "Components");
-            EditorGUILayout.Space(6f);
-            DrawCollapsibleList(_modifierList, _modifiers, "Modifiers");
-            EditorGUILayout.Space(6f);
-            DrawCollapsibleList(_executionList, _executions, "Executions");
+            DrawPropertiesExcluding(serializedObject, DirectlyDrawnPropertyNames);
+            EditorGUILayout.Space(ListGap);
+            DrawCollapsibleList(_componentList, _components, ComponentsTitle);
+            EditorGUILayout.Space(ListGap);
+            DrawCollapsibleList(_modifierList, _modifiers, ModifiersTitle);
+            EditorGUILayout.Space(ListGap);
+            DrawCollapsibleList(_executionList, _executions, ExecutionsTitle);
 
             serializedObject.ApplyModifiedProperties();
-        }
-
-        private void DrawDurationPolicy()
-        {
-            EditorGUILayout.LabelField("Duration Policy", EditorStyles.boldLabel);
-            EditorGUI.indentLevel++;
-
-            // 필드별 표시 조건은 GameplayEffectAsset 필드의 [ConditionalShow]가 정한다. 라벨만 단위·짧은 이름으로 바꾸고 툴팁은 필드 [Tooltip]을 쓴다.
-            EditorGUILayout.PropertyField(_type, new GUIContent("Effect Type"));
-            EditorGUILayout.PropertyField(_duration, new GUIContent("Duration (s)"));
-            EditorGUILayout.PropertyField(_period, new GUIContent("Period (s)", _period.tooltip));
-
-            EditorGUI.indentLevel++;
-            EditorGUILayout.PropertyField(_executeOnApplication, new GUIContent("Execute on Application", _executeOnApplication.tooltip));
-            EditorGUI.indentLevel--;
-
-            EditorGUI.indentLevel--;
-        }
-
-        private void DrawStacking()
-        {
-            // 묶음 제목은 필드가 아니라 [ConditionalShow]가 닿지 않는다 — _stackingType의 [ConditionalShow]와 같은 조건이라 함께 바꾼다.
-            if ((GameplayEffectType)_type.enumValueIndex == GameplayEffectType.Instant)
-            {
-                return;
-            }
-
-            EditorGUILayout.LabelField("Stacking", EditorStyles.boldLabel);
-            EditorGUI.indentLevel++;
-            EditorGUILayout.PropertyField(_stackingType, new GUIContent("Stacking Type", _stackingType.tooltip));
-            EditorGUILayout.PropertyField(_stackDurationRefreshPolicy, new GUIContent("Duration Refresh"));
-            EditorGUILayout.PropertyField(_stackPeriodResetPolicy, new GUIContent("Period Reset"));
-            EditorGUI.indentLevel--;
         }
 
         /// <summary>접힘 상태면 ReorderableList 대신 헤더만 그린다(ReorderableList엔 내장 foldout이 없다). 접힘 상태는 SerializedProperty.isExpanded에 저장돼 선택을 옮겨도 유지된다.</summary>
@@ -212,6 +164,21 @@ namespace Core.AbilitySystem.Effect.Editor
             elements.isExpanded = EditorGUI.Foldout(foldoutRect, elements.isExpanded, $"{title} ({elements.arraySize})", toggleOnLabelClick: true);
         }
 
+        /// <summary>세 목록의 공통 배선 — 머리 줄(접기 + 개수), 요소 그리기·높이(같은 Layout 함수), 형제 사이 구분선.</summary>
+        private static void WireList(ReorderableList list, SerializedProperty elements, string title, ElementLayout layout)
+        {
+            list.drawHeaderCallback = rect => DrawListHeader(rect, elements, title);
+            list.elementHeightCallback = index => layout(new Rect(0f, 0f, 0f, 0f), index, false);
+            list.drawElementCallback = (rect, index, isActive, isFocused) =>
+            {
+                float height = layout(rect, index, true);
+                if (index < elements.arraySize - 1)
+                {
+                    DrawSeparator(rect.x, rect.y + height - 1f, rect.width);
+                }
+            };
+        }
+
         // 요소 머리 줄: 접기 + 요약. 펼침 상태는 요소 프로퍼티의 isExpanded.
         private static void DrawElementHeader(Rect rect, SerializedProperty element, string summary)
         {
@@ -231,15 +198,122 @@ namespace Core.AbilitySystem.Effect.Editor
             EditorGUI.DrawRect(new Rect(rect.xMax - 1f, rect.y, 1f, rect.height), color);
         }
 
+        private static void WithLabelWidth(float labelWidth, Action draw)
+        {
+            float prevLabelWidth = EditorGUIUtility.labelWidth;
+            EditorGUIUtility.labelWidth = labelWidth;
+            draw();
+            EditorGUIUtility.labelWidth = prevLabelWidth;
+        }
+
+        // Component는 [SerializeReference]라 타입을 골라 인스턴스를 넣는다(ItemData 모듈 목록과 같은 방식).
+        private void BuildComponentList()
+        {
+            _componentList = TypeChoiceList.Create(serializedObject, _components, ComponentsTitle, GetAddableComponents, AddComponent, "추가 가능한 Component 없음");
+            // 타입 바꾸기 후보에서 다른 요소가 쓰는 타입을 뺀다 — 그리기에만 필요해 높이를 잴 땐 모으지 않는다
+            WireList(_componentList, _components, ComponentsTitle, (rect, index, draw) => LayoutComponentElement(rect, _components.GetArrayElementAtIndex(index), draw, draw ? CollectComponentTypes(index) : null));
+        }
+
+        // 같은 종류는 하나만 — GE가 Component를 종류로 찾기 때문(에이전트 판단, UE는 FindComponent가 첫 번째만 돌려준다).
+        private IEnumerable<Type> GetAddableComponents()
+        {
+            HashSet<Type> used = CollectComponentTypes(-1);
+            return EditorTypeUtility.GetConcreteSubclasses(typeof(GameplayEffectComponent))
+                .Where(type => !used.Contains(type));
+        }
+
+        // 목록에 이미 있는 Component 타입. exceptIndex 요소는 뺀다(그 요소 자신의 타입 바꾸기 후보에선 자기 타입을 남긴다).
+        private HashSet<Type> CollectComponentTypes(int exceptIndex)
+        {
+            var used = new HashSet<Type>();
+            for (int i = 0; i < _components.arraySize; i++)
+            {
+                object component = _components.GetArrayElementAtIndex(i).managedReferenceValue;
+                if (i != exceptIndex && component != null)
+                {
+                    used.Add(component.GetType());
+                }
+            }
+
+            return used;
+        }
+
+        // 삽입된 새 요소는 앞 요소와 같은 참조를 가리킬 수 있어 새 인스턴스로 바꾼다.
+        private static void AddComponent(SerializedProperty element, Type type)
+        {
+            element.managedReferenceValue = Activator.CreateInstance(type);
+            element.isExpanded = true;
+        }
+
+        /// <returns>요소 높이. <paramref name="draw"/>가 false면 그리지 않고 높이만 잰다.</returns>
+        /// <param name="usedByOthers">다른 요소가 이미 쓰는 타입 — Component Class 드롭다운 후보에서 뺀다. 높이만 잴 때는 null.</param>
+        private static float LayoutComponentElement(Rect rect, SerializedProperty component, bool draw, IReadOnlyCollection<Type> usedByOthers = null)
+        {
+            float lineH = EditorGUIUtility.singleLineHeight;
+            float y = rect.y + ElementVerticalPadding;
+
+            if (draw)
+            {
+                DrawElementHeader(new Rect(rect.x + HeaderIndent, y, rect.width - HeaderIndent, lineH), component, GetComponentSummary(component));
+            }
+
+            y += lineH;
+            if (!component.isExpanded)
+            {
+                return y + ElementVerticalPadding - rect.y;
+            }
+
+            // 대상: Component 종류(스크립트 필드 + 드롭다운으로 바꾸기) — Execution의 Calculation Class 줄과 같은 모양
+            y += LineGap;
+            if (draw)
+            {
+                float classY = y;
+                var filter = new SubclassFilterAttribute { ExcludedTypes = usedByOthers?.ToArray() };
+                WithLabelWidth(LabelWidth, () => SerializeReferenceSelectorDrawer.DrawSelector(new Rect(rect.x, classY, rect.width, lineH), component, typeof(GameplayEffectComponent), filter, new GUIContent("Component Class")));
+            }
+
+            y += lineH;
+            if (component.managedReferenceValue == null)
+            {
+                return y + ElementVerticalPadding - rect.y;
+            }
+
+            // 본문은 Component 종류별 드로어(GameplayEffectComponentDrawer 상속)가 그린다.
+            float bodyHeight = EditorGUI.GetPropertyHeight(component, GUIContent.none, true);
+            if (draw)
+            {
+                float bodyY = y;
+                WithLabelWidth(LabelWidth, () => EditorGUI.PropertyField(new Rect(rect.x, bodyY, rect.width, bodyHeight), component, GUIContent.none, true));
+            }
+
+            return y + bodyHeight + SectionGap + ElementVerticalPadding - rect.y;
+        }
+
+        // 예: "Asset Tags", "Target Tag Requirements". 타입을 못 찾으면(이름 변경·삭제) 그 사실을 표시한다.
+        private static string GetComponentSummary(SerializedProperty component)
+        {
+            object instance = component.managedReferenceValue;
+            if (instance == null)
+            {
+                return string.IsNullOrEmpty(component.managedReferenceFullTypename) ? "(빈 Component)" : "(타입을 찾을 수 없는 Component)";
+            }
+
+            string typeName = instance.GetType().Name;
+            if (typeName.EndsWith(ComponentClassSuffix) && typeName.Length > ComponentClassSuffix.Length)
+            {
+                typeName = typeName.Substring(0, typeName.Length - ComponentClassSuffix.Length);
+            }
+
+            return ObjectNames.NicifyVariableName(typeName);
+        }
+
         private void BuildModifierList()
         {
             _modifierList = new ReorderableList(serializedObject, _modifiers, draggable: true, displayHeader: true, displayAddButton: true, displayRemoveButton: true)
             {
-                drawHeaderCallback = rect => DrawListHeader(rect, _modifiers, "Modifiers"),
-                drawElementCallback = DrawModifierElement,
-                elementHeightCallback = index => LayoutModifierElement(new Rect(0f, 0f, 0f, 0f), _modifiers.GetArrayElementAtIndex(index), false),
                 onAddCallback = OnAddModifier,
             };
+            WireList(_modifierList, _modifiers, ModifiersTitle, (rect, index, draw) => LayoutModifierElement(rect, _modifiers.GetArrayElementAtIndex(index), draw));
         }
 
         private static void OnAddModifier(ReorderableList list)
@@ -252,17 +326,6 @@ namespace Core.AbilitySystem.Effect.Editor
             added.boxedValue = GameplayModifier.CreateDefault();
             added.isExpanded = true;
             ExpandModifierMagnitude(added);
-        }
-
-        private void DrawModifierElement(Rect rect, int index, bool isActive, bool isFocused)
-        {
-            SerializedProperty modifier = _modifiers.GetArrayElementAtIndex(index);
-            float height = LayoutModifierElement(rect, modifier, true);
-
-            if (index < _modifiers.arraySize - 1)
-            {
-                DrawSeparator(rect.x, rect.y + height - 1f, rect.width);
-            }
         }
 
         /// <returns>요소 높이. <paramref name="draw"/>가 false면 그리지 않고 높이만 잰다.</returns>
@@ -304,14 +367,19 @@ namespace Core.AbilitySystem.Effect.Editor
             return y + ElementVerticalPadding - rect.y;
         }
 
+        private static string GetModifierSummary(SerializedProperty modifier)
+        {
+            string attributeLabel = GetAttributeLabel(modifier.FindPropertyRelative(AttributeSetTypeNamePropertyName).stringValue, modifier.FindPropertyRelative(FieldNamePropertyName).stringValue);
+            var op = (GameplayModifierOperation)modifier.FindPropertyRelative(OperationPropertyName).enumValueIndex;
+            return attributeLabel + SummarySeparator + GetOperationLabel(op);
+        }
+
         // Execution은 계산 클래스를 골라 추가하는 게 자연스러워 AttributeSet 리스트와 같은 검색형 Add(TypeChoiceList)를 쓴다.
         // (New Script는 GameplayEffectExecution의 abstract Execute 때문에 빈 템플릿이 컴파일되지 않아 제외 — 필요하면 override 스텁 생성이 선행돼야 한다.)
         private void BuildExecutionList()
         {
-            _executionList = TypeChoiceList.Create(serializedObject, _executions, "Executions", GetAddableExecutions, AddExecution, "추가 가능한 Execution 없음", drawElement: DrawExecutionElement, elementHeight: index => LayoutExecutionElement(new Rect(0f, 0f, 0f, 0f), _executions.GetArrayElementAtIndex(index), false));
-
-            // Modifiers와 같은 머리 줄(접기 + 개수)
-            _executionList.drawHeaderCallback = rect => DrawListHeader(rect, _executions, "Executions");
+            _executionList = TypeChoiceList.Create(serializedObject, _executions, ExecutionsTitle, GetAddableExecutions, AddExecution, "추가 가능한 Execution 없음");
+            WireList(_executionList, _executions, ExecutionsTitle, (rect, index, draw) => LayoutExecutionElement(rect, _executions.GetArrayElementAtIndex(index), draw));
         }
 
         // 후보: GameplayEffectExecution 구체 서브클래스 중 이미 담긴 것은 제외(같은 Execution 중복 추가 방지).
@@ -344,17 +412,6 @@ namespace Core.AbilitySystem.Effect.Editor
             calculationModifiers.isExpanded = true;
         }
 
-        private void DrawExecutionElement(Rect rect, int index, bool isActive, bool isFocused)
-        {
-            SerializedProperty executionDefinition = _executions.GetArrayElementAtIndex(index);
-            float height = LayoutExecutionElement(rect, executionDefinition, true);
-
-            if (index < _executions.arraySize - 1)
-            {
-                DrawSeparator(rect.x, rect.y + height - 1f, rect.width);
-            }
-        }
-
         /// <returns>요소 높이. <paramref name="draw"/>가 false면 그리지 않고 높이만 잰다.</returns>
         private static float LayoutExecutionElement(Rect rect, SerializedProperty executionDefinition, bool draw)
         {
@@ -384,6 +441,14 @@ namespace Core.AbilitySystem.Effect.Editor
             y += lineH + SectionGap;
             y = LayoutCalculationModifiers(rect, y, calculationClass, calculationModifiers, draw);
             return y + SectionGap + ElementVerticalPadding - rect.y;
+        }
+
+        private static string GetExecutionSummary(SerializedProperty calculationClass, SerializedProperty calculationModifiers)
+        {
+            SerializedProperty typeName = SubclassOfDrawer.GetTypeNameProperty(calculationClass);
+            Type type = SubclassTypeUtility.Resolve(typeName.stringValue);
+            string classLabel = type != null ? ObjectNames.NicifyVariableName(type.Name) : "(Calculation Class 미지정)";
+            return $"{classLabel}{SummarySeparator}Calculation Modifiers {calculationModifiers.arraySize}";
         }
 
         // Calculation Modifiers: 본문 접기 줄 + 옅은 상자(왼쪽 안내선) 안의 안쪽 목록 + 상자 끝 추가 버튼.
@@ -483,6 +548,45 @@ namespace Core.AbilitySystem.Effect.Editor
             return y - top;
         }
 
+        /// <returns>칸 높이. 머리 줄 오른쪽 − 를 누르면 <paramref name="removeClicked"/>.</returns>
+        private static float LayoutScopedModifier(float x, float top, float width, float labelWidth, SerializedProperty scopedModifier, IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions, bool draw, out bool removeClicked)
+        {
+            removeClicked = false;
+            float lineH = EditorGUIUtility.singleLineHeight;
+            SerializedProperty capturedAttribute = scopedModifier.FindPropertyRelative(CapturedAttributePropertyName);
+            float y = top;
+
+            if (draw)
+            {
+                DrawElementHeader(new Rect(x, y, width - RemoveButtonWidth, lineH), scopedModifier, GetScopedModifierSummary(scopedModifier));
+                removeClicked = GUI.Button(new Rect(x + width - RemoveButtonWidth, y, RemoveButtonWidth, lineH), "−", EditorStyles.miniButton);
+            }
+
+            y += lineH;
+            if (!scopedModifier.isExpanded)
+            {
+                return y - top;
+            }
+
+            // 대상: Backing Data — 이 Execution 계산 클래스가 선언한 캡처 중에서만 고른다(UE와 같음).
+            y += LineGap;
+            if (draw)
+            {
+                WithLabelWidth(labelWidth, () => DrawBackingDataPopup(new Rect(x, y, width, lineH), capturedAttribute, captureDefinitions));
+            }
+
+            y += lineH + LineGap;
+            y = LayoutModifierBody(x, y, width, scopedModifier, ModifierOpPropertyName, draw, labelWidth);
+            return y - top;
+        }
+
+        private static string GetScopedModifierSummary(SerializedProperty scopedModifier)
+        {
+            var captured = (GameplayEffectAttributeCaptureDefinition)scopedModifier.FindPropertyRelative(CapturedAttributePropertyName).boxedValue;
+            var op = (GameplayModifierOperation)scopedModifier.FindPropertyRelative(ModifierOpPropertyName).enumValueIndex;
+            return GetCaptureLabel(captured) + SummarySeparator + GetOperationLabel(op);
+        }
+
         // 새 Calculation Modifier는 빈 값에서 시작하고, 고를 캡처가 있으면 첫 캡처를 대상으로 둔다.
         private static void AddScopedModifier(SerializedProperty calculationModifiers, IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions)
         {
@@ -549,118 +653,6 @@ namespace Core.AbilitySystem.Effect.Editor
             }
 
             return -1;
-        }
-
-        // Component는 [SerializeReference]라 타입을 골라 인스턴스를 넣는다(ItemData 모듈 목록과 같은 방식).
-        private void BuildComponentList()
-        {
-            _componentList = TypeChoiceList.Create(serializedObject, _components, "Components", GetAddableComponents, AddComponent, "추가 가능한 Component 없음", drawElement: DrawComponentElement, elementHeight: index => LayoutComponentElement(new Rect(0f, 0f, 0f, 0f), _components.GetArrayElementAtIndex(index), false));
-
-            _componentList.drawHeaderCallback = rect => DrawListHeader(rect, _components, "Components");
-        }
-
-        // 같은 종류는 하나만 — GE가 Component를 종류로 찾기 때문(에이전트 판단, UE는 FindComponent가 첫 번째만 돌려준다).
-        private IEnumerable<Type> GetAddableComponents()
-        {
-            HashSet<Type> used = CollectComponentTypes(-1);
-            return EditorTypeUtility.GetConcreteSubclasses(typeof(GameplayEffectComponent))
-                .Where(type => !used.Contains(type));
-        }
-
-        // 목록에 이미 있는 Component 타입. exceptIndex 요소는 뺀다(그 요소 자신의 타입 바꾸기 후보에선 자기 타입을 남긴다).
-        private HashSet<Type> CollectComponentTypes(int exceptIndex)
-        {
-            var used = new HashSet<Type>();
-            for (int i = 0; i < _components.arraySize; i++)
-            {
-                object component = _components.GetArrayElementAtIndex(i).managedReferenceValue;
-                if (i != exceptIndex && component != null)
-                {
-                    used.Add(component.GetType());
-                }
-            }
-
-            return used;
-        }
-
-        // 삽입된 새 요소는 앞 요소와 같은 참조를 가리킬 수 있어 새 인스턴스로 바꾼다.
-        private static void AddComponent(SerializedProperty element, Type type)
-        {
-            element.managedReferenceValue = Activator.CreateInstance(type);
-            element.isExpanded = true;
-        }
-
-        private void DrawComponentElement(Rect rect, int index, bool isActive, bool isFocused)
-        {
-            SerializedProperty component = _components.GetArrayElementAtIndex(index);
-            float height = LayoutComponentElement(rect, component, true, CollectComponentTypes(index));
-
-            if (index < _components.arraySize - 1)
-            {
-                DrawSeparator(rect.x, rect.y + height - 1f, rect.width);
-            }
-        }
-
-        /// <returns>요소 높이. <paramref name="draw"/>가 false면 그리지 않고 높이만 잰다.</returns>
-        /// <param name="usedByOthers">다른 요소가 이미 쓰는 타입 — Component Class 드롭다운 후보에서 뺀다. 높이만 잴 때는 null.</param>
-        private static float LayoutComponentElement(Rect rect, SerializedProperty component, bool draw, IReadOnlyCollection<Type> usedByOthers = null)
-        {
-            float lineH = EditorGUIUtility.singleLineHeight;
-            float y = rect.y + ElementVerticalPadding;
-
-            if (draw)
-            {
-                DrawElementHeader(new Rect(rect.x + HeaderIndent, y, rect.width - HeaderIndent, lineH), component, GetComponentSummary(component));
-            }
-
-            y += lineH;
-            if (!component.isExpanded)
-            {
-                return y + ElementVerticalPadding - rect.y;
-            }
-
-            // 대상: Component 종류(스크립트 필드 + 드롭다운으로 바꾸기) — Execution의 Calculation Class 줄과 같은 모양
-            y += LineGap;
-            if (draw)
-            {
-                float classY = y;
-                var filter = new SubclassFilterAttribute { ExcludedTypes = usedByOthers?.ToArray() };
-                WithLabelWidth(LabelWidth, () => SerializeReferenceSelectorDrawer.DrawSelector(new Rect(rect.x, classY, rect.width, lineH), component, typeof(GameplayEffectComponent), filter, new GUIContent("Component Class")));
-            }
-
-            y += lineH;
-            if (component.managedReferenceValue == null)
-            {
-                return y + ElementVerticalPadding - rect.y;
-            }
-
-            // 본문은 Component 종류별 드로어(GameplayEffectComponentDrawer 상속)가 그린다.
-            float bodyHeight = EditorGUI.GetPropertyHeight(component, GUIContent.none, true);
-            if (draw)
-            {
-                float bodyY = y;
-                WithLabelWidth(LabelWidth, () => EditorGUI.PropertyField(new Rect(rect.x, bodyY, rect.width, bodyHeight), component, GUIContent.none, true));
-            }
-
-            return y + bodyHeight + SectionGap + ElementVerticalPadding - rect.y;
-        }
-
-        // 예: "Asset Tags", "Target Tag Requirements". 타입을 못 찾으면(이름 변경·삭제) 그 사실을 표시한다.
-        private static string GetComponentSummary(SerializedProperty component)
-        {
-            object instance = component.managedReferenceValue;
-            if (instance == null)
-            {
-                return string.IsNullOrEmpty(component.managedReferenceFullTypename) ? "(빈 Component)" : "(타입을 찾을 수 없는 Component)";
-            }
-
-            string typeName = instance.GetType().Name;
-            if (typeName.EndsWith(ComponentClassSuffix) && typeName.Length > ComponentClassSuffix.Length)
-            {
-                typeName = typeName.Substring(0, typeName.Length - ComponentClassSuffix.Length);
-            }
-
-            return ObjectNames.NicifyVariableName(typeName);
         }
 
         /// <summary>대상 줄 다음부터: Modifier Op → Modifier Magnitude → Source/Target Tags. 두 목록이 같은 순서·간격으로 그린다.</summary>
@@ -742,36 +734,6 @@ namespace Core.AbilitySystem.Effect.Editor
             }
         }
 
-        private static void WithLabelWidth(float labelWidth, Action draw)
-        {
-            float prevLabelWidth = EditorGUIUtility.labelWidth;
-            EditorGUIUtility.labelWidth = labelWidth;
-            draw();
-            EditorGUIUtility.labelWidth = prevLabelWidth;
-        }
-
-        private static string GetModifierSummary(SerializedProperty modifier)
-        {
-            string attributeLabel = GetAttributeLabel(modifier.FindPropertyRelative(AttributeSetTypeNamePropertyName).stringValue, modifier.FindPropertyRelative(FieldNamePropertyName).stringValue);
-            var op = (GameplayModifierOperation)modifier.FindPropertyRelative(OperationPropertyName).enumValueIndex;
-            return attributeLabel + SummarySeparator + GetOperationLabel(op);
-        }
-
-        private static string GetScopedModifierSummary(SerializedProperty scopedModifier)
-        {
-            var captured = (GameplayEffectAttributeCaptureDefinition)scopedModifier.FindPropertyRelative(CapturedAttributePropertyName).boxedValue;
-            var op = (GameplayModifierOperation)scopedModifier.FindPropertyRelative(ModifierOpPropertyName).enumValueIndex;
-            return GetCaptureLabel(captured) + SummarySeparator + GetOperationLabel(op);
-        }
-
-        private static string GetExecutionSummary(SerializedProperty calculationClass, SerializedProperty calculationModifiers)
-        {
-            SerializedProperty typeName = SubclassOfDrawer.GetTypeNameProperty(calculationClass);
-            Type type = SubclassTypeUtility.Resolve(typeName.stringValue);
-            string classLabel = type != null ? ObjectNames.NicifyVariableName(type.Name) : "(Calculation Class 미지정)";
-            return $"{classLabel}{SummarySeparator}Calculation Modifiers {calculationModifiers.arraySize}";
-        }
-
         // 예: "CharacterAttributeSet.Health". 비었거나 못 찾으면 그 사실을 표시한다.
         private static string GetAttributeLabel(string attributeSetTypeName, string fieldName)
         {
@@ -802,38 +764,6 @@ namespace Core.AbilitySystem.Effect.Editor
         private static string GetOperationLabel(GameplayModifierOperation op)
         {
             return OperationDisplayNames.TryGetValue(op, out string display) ? display : op.ToString();
-        }
-
-        /// <returns>칸 높이. 머리 줄 오른쪽 − 를 누르면 <paramref name="removeClicked"/>.</returns>
-        private static float LayoutScopedModifier(float x, float top, float width, float labelWidth, SerializedProperty scopedModifier, IReadOnlyList<GameplayEffectAttributeCaptureDefinition> captureDefinitions, bool draw, out bool removeClicked)
-        {
-            removeClicked = false;
-            float lineH = EditorGUIUtility.singleLineHeight;
-            SerializedProperty capturedAttribute = scopedModifier.FindPropertyRelative(CapturedAttributePropertyName);
-            float y = top;
-
-            if (draw)
-            {
-                DrawElementHeader(new Rect(x, y, width - RemoveButtonWidth, lineH), scopedModifier, GetScopedModifierSummary(scopedModifier));
-                removeClicked = GUI.Button(new Rect(x + width - RemoveButtonWidth, y, RemoveButtonWidth, lineH), "−", EditorStyles.miniButton);
-            }
-
-            y += lineH;
-            if (!scopedModifier.isExpanded)
-            {
-                return y - top;
-            }
-
-            // 대상: Backing Data — 이 Execution 계산 클래스가 선언한 캡처 중에서만 고른다(UE와 같음).
-            y += LineGap;
-            if (draw)
-            {
-                WithLabelWidth(labelWidth, () => DrawBackingDataPopup(new Rect(x, y, width, lineH), capturedAttribute, captureDefinitions));
-            }
-
-            y += lineH + LineGap;
-            y = LayoutModifierBody(x, y, width, scopedModifier, ModifierOpPropertyName, draw, labelWidth);
-            return y - top;
         }
     }
 }
