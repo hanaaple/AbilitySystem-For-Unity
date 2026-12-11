@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using Core.AbilitySystem.Tag;
 using Core.Common;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 
 namespace Core.AbilitySystem.Effect
@@ -16,13 +15,13 @@ namespace Core.AbilitySystem.Effect
         private const string PeriodValuePath = nameof(_period) + "._value";
 
         [Tooltip("이 GE가 무엇을 하는지 적는 메모. 동작에는 쓰이지 않는다.")]
-        [TextArea(2, 6)] [SerializeField] [FormerlySerializedAs("description")] private string _description;
+        [TextArea(2, 6)] [SerializeField] private string _description;
 
         [Header("Duration Policy")]
-        [InspectorLabel("Effect Type")] [Indent] [SerializeField] [FormerlySerializedAs("type")] private GameplayEffectType _type;
+        [InspectorLabel("Effect Type")] [Indent] [SerializeField] private GameplayEffectType _type;
 
         [ConditionalShow(nameof(_type), GameplayEffectType.Duration)]
-        [InspectorLabel("Duration (s)")] [Indent] [Min(0f)] [SerializeField] [FormerlySerializedAs("duration")] private float _duration;
+        [InspectorLabel("Duration (s)")] [Indent] [Min(0f)] [SerializeField] private float _duration;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)]
         [Tooltip("GE 레벨에서 계산한 값이 0 이하면 주기 실행 없음. 0 초과면 해당 간격마다 반복 적용.")]
@@ -30,27 +29,31 @@ namespace Core.AbilitySystem.Effect
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(PeriodValuePath, ConditionalOp.Greater, 0f)]
         [Tooltip("true면 적용 즉시 1회 실행 후 주기마다 실행. false면 첫 주기 이후부터 실행.")]
-        [InspectorLabel("Execute on Application")] [Indent(2)] [SerializeField] [FormerlySerializedAs("executePeriodicEffectOnApplication")] private bool _executePeriodicEffectOnApplication = true;
+        [InspectorLabel("Execute on Application")] [Indent(2)] [SerializeField] private bool _executePeriodicEffectOnApplication = true;
 
         // Instant는 활성 GE로 남지 않아 합칠 대상이 없다. 묶음 제목까지 함께 숨도록 [Header] 대신 [SectionHeader]를 쓴다.
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [SectionHeader("Stacking")]
         [Tooltip("같은 GE가 다시 걸릴 때 기존 활성 GE에 합칠지. 합치면 새로 만들지 않고 스택 수를 더하며 아래 정책대로 갱신한다.")]
-        [Indent] [SerializeField] [FormerlySerializedAs("stackingType")] private GameplayEffectStackingType _stackingType;
+        [Indent] [SerializeField] private GameplayEffectStackingType _stackingType;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
         [Tooltip("스택 수 상한. 0 이하면 상한 없음.")]
         [Indent] [SerializeField] private int _stackLimitCount;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
-        [InspectorLabel("Duration Refresh")] [Indent] [SerializeField] [FormerlySerializedAs("stackDurationRefreshPolicy")] private GameplayEffectStackingDurationPolicy _stackDurationRefreshPolicy;
+        [InspectorLabel("Duration Refresh")] [Indent] [SerializeField] private GameplayEffectStackingDurationPolicy _stackDurationRefreshPolicy;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)] [ConditionalShow(PeriodValuePath, ConditionalOp.Greater, 0f)]
-        [InspectorLabel("Period Reset")] [Indent] [SerializeField] [FormerlySerializedAs("stackPeriodResetPolicy")] private GameplayEffectStackingPeriodPolicy _stackPeriodResetPolicy;
+        [InspectorLabel("Period Reset")] [Indent] [SerializeField] private GameplayEffectStackingPeriodPolicy _stackPeriodResetPolicy;
 
         // 만료가 있는 건 Duration뿐이다.
         [ConditionalShow(nameof(_type), GameplayEffectType.Duration)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
         [Tooltip("지속 시간이 끝났을 때. ClearEntireStack은 제거, RemoveSingleStackAndRefreshDuration은 스택 하나를 빼고 지속 시간을 다시 시작(마지막 스택이면 제거), RefreshDuration은 제거하지 않고 지속 시간을 다시 시작한다(사실상 무한).")]
         [InspectorLabel("Expiration")] [Indent] [SerializeField] private GameplayEffectStackingExpirationPolicy _stackExpirationPolicy;
+
+        [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
+        [Tooltip("true면 modifier magnitude를 스택 수만큼 쌓는다. false면 스택이 몇이든 한 스택 값. Execution 출력은 Execution이 정한다.")]
+        [InspectorLabel("Factor In Stack Count")] [Indent] [SerializeField] private bool _factorInStackCount = true;
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)] [ConditionalShow(nameof(_stackingType), ConditionalOp.NotEqual, GameplayEffectStackingType.None)]
         [Tooltip("스택이 상한을 넘을 때 대상에게 거는 GE. 새 적용이 거부돼도 건다.")]
@@ -64,18 +67,16 @@ namespace Core.AbilitySystem.Effect
         [Tooltip("true면 거부하면서 기존 GE도 지운다.")]
         [Indent] [SerializeField] private bool _clearStackOnOverflow;
 
-        [SerializeField] [FormerlySerializedAs("modifiers")] private List<GameplayModifier> _modifiers;
+        [SerializeField] private List<GameplayModifier> _modifiers;
 
-        [SerializeField] [FormerlySerializedAs("executions")] private List<GameplayEffectExecutionDefinition> _executions = new();
+        [SerializeField] private List<GameplayEffectExecutionDefinition> _executions = new();
 
         // Component 종류마다 타입이 달라 SerializeReference로 담는다.
-        [SerializeReference] [FormerlySerializedAs("gameplayEffectComponents")] private List<GameplayEffectComponent> _gameplayEffectComponents = new();
+        [SerializeReference] private List<GameplayEffectComponent> _gameplayEffectComponents = new();
 
         // 설정값이 아니라 GE Component가 채우는 캐시 — 직렬화하지 않고 OnGameplayEffectChanged에서 다시 만든다.
         private readonly GameplayTagContainer _cachedAssetTags = new();
         private readonly GameplayTagContainer _cachedGrantedTags = new();
-
-        // TODO bFactorInStackCount — modifier magnitude에 스택 수를 반영할지 고르는 필드(지금은 늘 반영)
 
         // TODO Gameplay Cue
 
@@ -101,6 +102,9 @@ namespace Core.AbilitySystem.Effect
 
         /// <remarks>UE: UGameplayEffect::GetStackExpirationPolicy</remarks>
         public GameplayEffectStackingExpirationPolicy StackExpirationPolicy => _stackExpirationPolicy;
+
+        /// <remarks>UE: UGameplayEffect::bFactorInStackCount</remarks>
+        public bool FactorInStackCount => _factorInStackCount;
 
         /// <remarks>UE: UGameplayEffect::OverflowEffects</remarks>
         public IReadOnlyList<GameplayEffectAsset> OverflowEffects => _overflowEffects;

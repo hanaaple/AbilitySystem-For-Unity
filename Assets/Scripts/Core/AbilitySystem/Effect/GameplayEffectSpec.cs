@@ -118,12 +118,20 @@ namespace Core.AbilitySystem.Effect
             StackCount = newStackCount;
         }
 
-        /// <summary>i번 modifier magnitude를 스택 수만큼 쌓은 값 — aggregator에 거는 값·실행하는 값이다. 한 스택 값은 <see cref="Modifiers"/>에 있다.</summary>
+        /// <summary>
+        /// i번 modifier magnitude — aggregator에 거는 값·실행하는 값이다. GE가 <see cref="GameplayEffectAsset.FactorInStackCount"/>면 스택 수만큼 쌓고, 아니면 한 스택 값(<see cref="Modifiers"/>) 그대로.
+        /// </summary>
         /// <remarks>UE: FGameplayEffectSpec::GetModifierMagnitude</remarks>
         public float GetModifierMagnitude(int modifierIndex)
         {
+            float singleEvaluatedMagnitude = Modifiers[modifierIndex].EvaluatedMagnitude;
+            if (!Definition.FactorInStackCount)
+            {
+                return singleEvaluatedMagnitude;
+            }
+
             GameplayModifier modifier = Definition.Modifiers[modifierIndex];
-            return GameplayEffectUtilities.ComputeStackedModifierMagnitude(Modifiers[modifierIndex].EvaluatedMagnitude, StackCount, modifier.Operation);
+            return GameplayEffectUtilities.ComputeStackedModifierMagnitude(singleEvaluatedMagnitude, StackCount, modifier.Operation);
         }
 
         /// <summary>컨텍스트를 바꾼다. 대상마다 <see cref="GameplayEffectContextHandle.Duplicate"/>한 컨텍스트를 끼워 피격 정보를 따로 담을 때 쓴다.</summary>

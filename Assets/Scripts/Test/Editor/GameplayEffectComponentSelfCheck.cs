@@ -86,6 +86,7 @@ namespace Test.Editor
                 RunStackOverflowEdgeChecks(asc, grantedTag, Check);
                 RunStackExpirationEdgeChecks(asc, grantedTag, Check);
                 RunStackCountEdgeChecks(asc, grantedTag, Check);
+                RunFactorInStackCountChecks(asc, grantedTag, Check);
                 RunStackInhibitChecks(asc, grantedTag, Check);
             }
             catch (Exception e)
@@ -1113,6 +1114,115 @@ namespace Test.Editor
 
                 SetBase(asc, health, 100f);
             }
+        }
+
+        // ── KF. 스택 수 반영 끄기(_factorInStackCount) — UE GetModifierMagnitude(GameplayEffect.cpp:2025) ──
+        private static void RunFactorInStackCountChecks(AbilitySystemComponent asc, GameplayTag grantedTag, Action<string, bool> check)
+        {
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            SetBase(asc, health, 100f);
+            var created = new List<GameplayEffectAsset>();
+            try
+            {
+                GameplayEffectAsset fresh = ScriptableObject.CreateInstance<GameplayEffectAsset>();
+                created.Add(fresh);
+                check("KF-8 새로 만든 GE는 스택 수 반영 켬(UE 기본 true)", fresh.FactorInStackCount);
+
+                GameplayEffectAsset single = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+                SetPrivateField(single, "_factorInStackCount", false);
+                created.Add(single);
+                var query = new GameplayEffectQuery { EffectDefinition = single };
+                ActiveGameplayEffectHandle s1 = asc.ApplyGameplayEffectToSelf(single);
+                asc.ApplyGameplayEffectToSelf(single);
+                asc.ApplyGameplayEffectToSelf(single);
+                check($"KF-1 끔 — 같은 GE 세 번 → 스택 3, Current 110(한 스택 값), 스택 합 3 (실제 {asc.GetAttributeCurrentValue(health)})", asc.GetCurrentStackCount(s1) == 3 && Approx(asc.GetAttributeCurrentValue(health), 110f) && asc.GetAggregatedStackCount(query) == 3);
+
+                asc.RemoveActiveGameplayEffect(s1, 1);
+                bool keptAfterOne = asc.GetCurrentStackCount(s1) == 2 && Approx(asc.GetAttributeCurrentValue(health), 110f);
+                asc.RemoveActiveGameplayEffect(s1, 2);
+                check("KF-2 끔 — 스택 하나 빼면 스택 2·Current 110 그대로, 끝까지 빼면 제거·Current 100·태그 0", keptAfterOne && asc.GetActiveGameplayEffect(s1) == null && Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0);
+
+                GameplayEffectSpec tripleSpec = asc.MakeOutgoingSpec(single, default, 1f);
+                tripleSpec.SetStackCount(3);
+                ActiveGameplayEffectHandle s2 = asc.ApplyGameplayEffectSpecToSelf(tripleSpec);
+                check($"KF-3 끔 — 스택 수 3인 Spec으로 새로 걸면 스택 3, Current 110 (실제 {asc.GetAttributeCurrentValue(health)})", asc.GetCurrentStackCount(s2) == 3 && Approx(asc.GetAttributeCurrentValue(health), 110f));
+                asc.RemoveActiveGameplayEffect(s2);
+
+                GameplayEffectAsset instant = MakeGameplayEffect(GameplayEffectType.Instant, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 5f));
+                SetPrivateField(instant, "_factorInStackCount", false);
+                created.Add(instant);
+                GameplayEffectSpec instantSpec = asc.MakeOutgoingSpec(instant, default, 1f);
+                instantSpec.SetStackCount(3);
+                asc.ApplyGameplayEffectSpecToSelf(instantSpec);
+                check($"KF-4 끔 — Instant를 스택 수 3인 Spec으로 실행해도 한 번 값(+5, Base 105) (실제 {asc.GetAttributeBaseValue(health)})", Approx(asc.GetAttributeBaseValue(health), 105f));
+                SetBase(asc, health, 100f);
+
+                ActiveGameplayEffectsContainer container = GetContainer(asc);
+                GameplayEffectAsset periodic = MakePeriodicEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 5f));
+                SetPrivateField(periodic, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
+                created.Add(periodic);
+                float onBase = ApplyPeriodicWithThreeStacks(asc, container, periodic, health, out float onAfterTick);
+                SetPrivateField(periodic, "_factorInStackCount", false);
+                float offBase = ApplyPeriodicWithThreeStacks(asc, container, periodic, health, out float offAfterTick);
+                check($"KF-5 주기 +5·스택 3 — 켬은 적용 시 115·1.1초 뒤 130, 끔은 105·110 (실제 켬 {onBase}·{onAfterTick}, 끔 {offBase}·{offAfterTick})", Approx(onBase, 115f) && Approx(onAfterTick, 130f) && Approx(offBase, 105f) && Approx(offAfterTick, 110f));
+
+                GameplayEffectAsset multiply = MakePersistentEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), WithOperation(MakeModifier(health, 1.5f), GameplayModifierOperation.MultiplyAdditive));
+                SetPrivateField(multiply, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
+                SetPrivateField(multiply, "_factorInStackCount", false);
+                created.Add(multiply);
+                ActiveGameplayEffectHandle m1 = asc.ApplyGameplayEffectToSelf(multiply);
+                asc.ApplyGameplayEffectToSelf(multiply);
+                check($"KF-6 끔 — MultiplyAdditive 1.5를 두 번 쌓아도 1.5배 — 스택 2, Current 150 (실제 {asc.GetAttributeCurrentValue(health)})", asc.GetCurrentStackCount(m1) == 2 && Approx(asc.GetAttributeCurrentValue(health), 150f));
+                asc.RemoveActiveGameplayEffect(m1);
+
+                GameplayEffectAsset factored = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+                created.Add(factored);
+                ActiveGameplayEffectHandle off = asc.ApplyGameplayEffectToSelf(single);
+                asc.ApplyGameplayEffectToSelf(single);
+                ActiveGameplayEffectHandle on = asc.ApplyGameplayEffectToSelf(factored);
+                asc.ApplyGameplayEffectToSelf(factored);
+                check($"KF-7 끔 GE(+10, 스택 2)와 켬 GE(+10, 스택 2)를 같은 어트리뷰트에 — 정의마다 따로, Current 130 (실제 {asc.GetAttributeCurrentValue(health)})", asc.GetCurrentStackCount(off) == 2 && asc.GetCurrentStackCount(on) == 2 && Approx(asc.GetAttributeCurrentValue(health), 130f));
+                asc.RemoveActiveGameplayEffect(off);
+                asc.RemoveActiveGameplayEffect(on);
+            }
+            finally
+            {
+                var leftovers = new List<ActiveGameplayEffectHandle>();
+                foreach (ActiveGameplayEffect active in asc.GetActiveGameplayEffects())
+                {
+                    if (created.Contains(active.Spec.Definition))
+                    {
+                        leftovers.Add(active.Handle);
+                    }
+                }
+
+                foreach (ActiveGameplayEffectHandle handle in leftovers)
+                {
+                    asc.RemoveActiveGameplayEffect(handle);
+                }
+
+                foreach (GameplayEffectAsset ge in created)
+                {
+                    UnityEngine.Object.DestroyImmediate(ge);
+                }
+
+                SetBase(asc, health, 100f);
+            }
+        }
+
+        // 스택 수 3인 Spec으로 주기 GE를 걸고(적용 시 실행) 1.1초 흘린다 — 적용 직후 Base를 돌려주고, 끝나면 GE를 지우고 Base 100으로
+        private static float ApplyPeriodicWithThreeStacks(AbilitySystemComponent asc, ActiveGameplayEffectsContainer container, GameplayEffectAsset periodic, GameplayAttributeHandle health, out float baseAfterTick)
+        {
+            SetBase(asc, health, 100f);
+            GameplayEffectSpec spec = asc.MakeOutgoingSpec(periodic, default, 1f);
+            spec.SetStackCount(3);
+            ActiveGameplayEffectHandle handle = asc.ApplyGameplayEffectSpecToSelf(spec);
+            float baseOnApply = asc.GetAttributeBaseValue(health);
+            AdvanceTime(container, 1.1f);
+            baseAfterTick = asc.GetAttributeBaseValue(health);
+            asc.RemoveActiveGameplayEffect(handle);
+            SetBase(asc, health, 100f);
+            return baseOnApply;
         }
 
         // ── SN. 꺼진(inhibit) GE × 스택 ──

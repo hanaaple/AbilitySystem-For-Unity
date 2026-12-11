@@ -12,23 +12,33 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbfbc065558b85245af777d65720a126, type: 3}
   m_Name: GE_Wave_Damage
   m_EditorClassIdentifier: Assembly-CSharp::Core.AbilitySystem.Effect.GameplayEffectAsset
-  description: "\uAD00\uD1B5 \uD30C\uB3D9\uC774 \uC9C0\uB098\uAC00\uBA70 \uB9DE\uD78C
+  _description: "\uAD00\uD1B5 \uD30C\uB3D9\uC774 \uC9C0\uB098\uAC00\uBA70 \uB9DE\uD78C
     \uB300\uC0C1\uC5D0\uAC8C \uBC14\uB85C \uC8FC\uB294 \uD53C\uD574. DamageExecution(\uACF5\uACA9\uB825
     95~105%)."
-  type: 0
-  duration: 0
+  _type: 0
+  _duration: 0
   _period:
     _value: 0
-  executePeriodicEffectOnApplication: 1
-  stackingType: 0
-  stackDurationRefreshPolicy: 0
-  stackPeriodResetPolicy: 0
-  modifiers: []
-  executions:
+    _curve:
+      _curveTable: {fileID: 0}
+      _rowName: 
+  _executePeriodicEffectOnApplication: 1
+  _stackingType: 0
+  _stackLimitCount: 0
+  _stackDurationRefreshPolicy: 0
+  _stackPeriodResetPolicy: 0
+  _stackExpirationPolicy: 0
+  _factorInStackCount: 1
+  _overflowEffects: []
+  _denyOverflowApplication: 0
+  _clearStackOnOverflow: 0
+  _modifiers: []
+  _executions:
   - _calculationClass:
-      _typeName: Game.Character.DamageExecution, Game, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-    calculationModifiers: []
-  gameplayEffectComponents: []
+      _typeName: Game.Character.DamageExecution, Game, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+    _calculationModifiers: []
+  _gameplayEffectComponents: []
   references:
     version: 2
     RefIds: []

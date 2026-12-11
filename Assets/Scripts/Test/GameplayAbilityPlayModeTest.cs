@@ -14,7 +14,7 @@ using UnityEngine;
 namespace Test
 {
     /// <summary>
-    /// PlayMode에서 <see cref="TestGameplayAbility"/>의 부여 → 발동 → 커밋 → 효과 → 종료와 쿨다운 만료가 실제 프레임 위에서 맞게 도는지 본다 — ASC.Update가 컨테이너 Tick을 돌린다.
+    /// PlayMode에서 <see cref="TestGameplayAbility"/>의 부여 → 발동 → 커밋 → 효과 → 종료와 쿨다운 만료가 실제 프레임 위에서 맞게 도는지 본다 — AbilitySystemTicker가 컨테이너 Tick을 돌린다.
     /// 에디터 셀프체크(GameplayAbilitySelfCheck M)는 Tick을 직접 불러 시간을 흘리고, 여기선 진짜 시간이 흐른다.
     /// GE·GA 정의는 리플렉션으로 메모리에 만든다(에셋 파일 없음). Play 중인 씬에 이 컴포넌트만 붙이면 → <c>[GAPlayMode Self-Check] passed N / failed N</c>.
     /// </summary>

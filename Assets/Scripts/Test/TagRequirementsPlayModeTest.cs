@@ -13,7 +13,7 @@ using UnityEngine;
 namespace Test
 {
     /// <summary>
-    /// PlayMode에서 GE 태그 연동(Granted Tags·Target Tag Requirements)이 시간이 흐르는 동안 맞게 도는지 본다 — ASC.Update가 컨테이너 Tick(만료·주기 실행)을 돌리는 실제 프레임 위에서.
+    /// PlayMode에서 GE 태그 연동(Granted Tags·Target Tag Requirements)이 시간이 흐르는 동안 맞게 도는지 본다 — AbilitySystemTicker가 컨테이너 Tick(만료·주기 실행)을 돌리는 실제 프레임 위에서.
     /// 에디터 셀프체크(GameplayEffectComponentSelfCheck)는 한 번에 호출해 보는 것이고, 여기선 만료로 부여 태그가 사라지거나 꺼진 주기 GE가 프레임이 지나도 실행되지 않는 것처럼 시간에 걸린 동작을 본다.
     /// GE는 리플렉션으로 메모리에 만든다(에셋 파일 없음). 저장 안 하는 씬에 이 컴포넌트만 붙이고 Play → <c>[TagPlayMode Self-Check] passed N / failed N</c>.
     /// </summary>

@@ -1,7 +1,6 @@
 using System;
 using Core.AbilitySystem.Effect;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.GameplayEffectComponents
 {
@@ -11,7 +10,7 @@ namespace Core.AbilitySystem.GameplayEffectComponents
     public sealed class TargetTagsGameplayEffectComponent : GameplayEffectComponent
     {
         [Tooltip("이 GE가 활성인 동안 대상에게 주는 태그 (UE: Add Tags). Instant GE는 활성 목록에 남지 않아 주지 않는다.")]
-        [SerializeField] [FormerlySerializedAs("inheritableGrantedTagsContainer")] private InheritedTagContainer _inheritableGrantedTagsContainer = new();
+        [SerializeField] private InheritedTagContainer _inheritableGrantedTagsContainer = new();
 
         /// <remarks>UE: UTargetTagsGameplayEffectComponent::OnGameplayEffectChanged</remarks>
         public override void OnGameplayEffectChanged()

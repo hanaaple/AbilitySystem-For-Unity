@@ -450,7 +450,7 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
-        /// 활성 이펙트의 주기 실행과 Duration 만료를 처리한다. ASC.Update가 매 프레임 위임한다.
+        /// 활성 이펙트의 주기 실행과 Duration 만료를 처리한다. <see cref="AbilitySystemTicker"/>가 프레임마다 ASC를 거쳐 부른다.
         /// 이펙트마다 적용(또는 지난 Tick) 뒤에 흐른 시간만 센다 — 같은 프레임에 이 Tick보다 먼저 적용된 이펙트는 0초가 흐른 것으로 본다.
         /// </summary>
         public void Tick()
@@ -992,11 +992,12 @@ namespace Core.AbilitySystem.Effect
 
                 execution.Execute(execParams, execOutput);
 
+                bool applyStackCountToEmittedMods = !execOutput.IsStackCountHandledManually;
                 int specStackCount = spec.StackCount;
                 foreach (GameplayModifierEvaluatedData evaluatedData in execOutput.OutputModifiers)
                 {
                     GameplayModifierEvaluatedData stackedData = evaluatedData;
-                    if (specStackCount > 1)
+                    if (applyStackCountToEmittedMods && specStackCount > 1)
                     {
                         float stackedMagnitude = GameplayEffectUtilities.ComputeStackedModifierMagnitude(evaluatedData.Magnitude, specStackCount, evaluatedData.Operation);
                         stackedData = new GameplayModifierEvaluatedData(evaluatedData.Handle, stackedMagnitude, evaluatedData.Operation);

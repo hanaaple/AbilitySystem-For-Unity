@@ -1,7 +1,6 @@
 using System;
 using Core.AbilitySystem.Effect;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.GameplayEffectComponents
 {
@@ -11,7 +10,7 @@ namespace Core.AbilitySystem.GameplayEffectComponents
     public sealed class AssetTagsGameplayEffectComponent : GameplayEffectComponent
     {
         [Tooltip("이 GE가 가지는 태그. 대상에게 주지 않는다.")]
-        [SerializeField] [FormerlySerializedAs("inheritableAssetTags")] private InheritedTagContainer _inheritableAssetTags = new();
+        [SerializeField] private InheritedTagContainer _inheritableAssetTags = new();
 
         /// <remarks>UE: UAssetTagsGameplayEffectComponent::OnGameplayEffectChanged</remarks>
         public override void OnGameplayEffectChanged()

@@ -12,43 +12,89 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbfbc065558b85245af777d65720a126, type: 3}
   m_Name: GE_SpeedFromHealth_Snapshot
   m_EditorClassIdentifier: Assembly-CSharp::Core.AbilitySystem.Effect.GameplayEffectAsset
-  description: "Aggregator PlayMode \uD14C\uC2A4\uD2B8\uC6A9. \uC801\uC6A9\uD560
+  _description: "Aggregator PlayMode \uD14C\uC2A4\uD2B8\uC6A9. \uC801\uC6A9\uD560
     \uB54C \uCCB4\uB825\uC744 \uC2A4\uB0C5\uC0F7\uD574 \uC18D\uB3C4\uB97C \uB354\uD558\uB294
     Infinite GE. \uC774\uD6C4 \uCCB4\uB825\uC774 \uBC14\uB00C\uC5B4\uB3C4 \uADF8\uB300\uB85C\uB2E4."
-  type: 1
-  duration: 0
+  _type: 1
+  _duration: 0
   _period:
     _value: 0
-  executePeriodicEffectOnApplication: 1
-  stackingType: 0
-  stackDurationRefreshPolicy: 0
-  stackPeriodResetPolicy: 0
-  modifiers:
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+    _curve:
+      _curveTable: {fileID: 0}
+      _rowName: 
+  _executePeriodicEffectOnApplication: 1
+  _stackingType: 0
+  _stackLimitCount: 0
+  _stackDurationRefreshPolicy: 0
+  _stackPeriodResetPolicy: 0
+  _stackExpirationPolicy: 0
+  _factorInStackCount: 1
+  _overflowEffects: []
+  _denyOverflowApplication: 0
+  _clearStackOnOverflow: 0
+  _modifiers:
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
         Culture=neutral, PublicKeyToken=null
-      fieldName: Speed
-    operation: 0
-    modifierMagnitude:
-      magnitudeCalculationType: 1
+      _fieldName: Speed
+    _operation: 0
+    _modifierMagnitude:
+      _magnitudeCalculationType: 1
       _scalableFloatMagnitude:
         _value: 0
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
               Culture=neutral, PublicKeyToken=null
-            fieldName: Health
-          snapshot: 1
-        captureValueType: 0
+            _fieldName: Health
+          _snapshot: 1
+        _captureValueType: 0
         _coefficient:
           _value: 0.5
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -59,7 +105,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -70,8 +116,8 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  executions: []
-  gameplayEffectComponents: []
+  _executions: []
+  _gameplayEffectComponents: []
   references:
     version: 2
     RefIds: []

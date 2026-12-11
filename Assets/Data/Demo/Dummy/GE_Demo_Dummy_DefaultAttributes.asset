@@ -12,39 +12,88 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbfbc065558b85245af777d65720a126, type: 3}
   m_Name: GE_Demo_Dummy_DefaultAttributes
   m_EditorClassIdentifier: Assembly-CSharp::Core.AbilitySystem.Effect.GameplayEffectAsset
-  description: "\uD5C8\uC218\uC544\uBE44\uC758 \uCD08\uAE30 \uC2A4\uD0EF. \uC2DC\uC791\uD560
+  _description: "\uD5C8\uC218\uC544\uBE44\uC758 \uCD08\uAE30 \uC2A4\uD0EF. \uC2DC\uC791\uD560
     \uB54C \uC790\uC2E0\uC5D0\uAC8C \uAC78\uC5B4 \uC5B4\uD2B8\uB9AC\uBDF0\uD2B8\uB97C
     Override\uD55C\uB2E4."
-  type: 0
-  duration: 0
+  _type: 0
+  _duration: 0
   _period:
     _value: 0
-  executePeriodicEffectOnApplication: 1
-  modifiers:
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game,
-        Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-      fieldName: MaxHealth
-    operation: 5
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+    _curve:
+      _curveTable: {fileID: 0}
+      _rowName: 
+  _executePeriodicEffectOnApplication: 1
+  _stackingType: 0
+  _stackLimitCount: 0
+  _stackDurationRefreshPolicy: 0
+  _stackPeriodResetPolicy: 0
+  _stackExpirationPolicy: 0
+  _factorInStackCount: 1
+  _overflowEffects: []
+  _denyOverflowApplication: 0
+  _clearStackOnOverflow: 0
+  _modifiers:
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _fieldName: MaxHealth
+    _operation: 5
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 1000
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -55,7 +104,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -66,30 +115,67 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game,
-        Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-      fieldName: Health
-    operation: 5
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _fieldName: Health
+    _operation: 5
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 1000
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -100,7 +186,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -111,30 +197,67 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game,
-        Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-      fieldName: MaxStamina
-    operation: 5
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _fieldName: MaxStamina
+    _operation: 5
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 100
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -145,7 +268,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -156,30 +279,67 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game,
-        Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-      fieldName: Stamina
-    operation: 5
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _fieldName: Stamina
+    _operation: 5
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 100
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -190,7 +350,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -201,30 +361,67 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game,
-        Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-      fieldName: Speed
-    operation: 5
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _fieldName: Speed
+    _operation: 5
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 0
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -235,7 +432,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -246,30 +443,67 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game,
-        Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-      fieldName: Attack
-    operation: 5
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _fieldName: Attack
+    _operation: 5
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 30
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -280,7 +514,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -291,30 +525,67 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  - attribute:
-      attributeSetTypeName: Game.Character.CharacterAttributeSet, Game,
-        Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-      fieldName: AttackSpeed
-    operation: 5
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+  - _attribute:
+      _attributeSetTypeName: Game.Character.CharacterAttributeSet, Game, Version=0.0.0.0,
+        Culture=neutral, PublicKeyToken=null
+      _fieldName: AttackSpeed
+    _operation: 5
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 2
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -325,7 +596,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -336,8 +607,8 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  executions: []
-  gameplayEffectComponents: []
+  _executions: []
+  _gameplayEffectComponents: []
   references:
     version: 2
     RefIds: []

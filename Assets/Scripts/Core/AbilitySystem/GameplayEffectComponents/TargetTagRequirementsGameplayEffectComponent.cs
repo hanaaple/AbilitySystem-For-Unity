@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Core.AbilitySystem.Effect;
 using Core.AbilitySystem.Tag;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.GameplayEffectComponents
 {
@@ -13,13 +12,13 @@ namespace Core.AbilitySystem.GameplayEffectComponents
     public sealed class TargetTagRequirementsGameplayEffectComponent : GameplayEffectComponent
     {
         [Tooltip("적용하는 순간에만 본다. 못 맞추면 적용하지 않는다.")]
-        [SerializeField] [FormerlySerializedAs("applicationTagRequirements")] private GameplayTagRequirements _applicationTagRequirements = new();
+        [SerializeField] private GameplayTagRequirements _applicationTagRequirements = new();
 
         [Tooltip("적용된 뒤 GE를 켜고 끄는 조건. 꺼져도 제거되지 않고 남는다.")]
-        [SerializeField] [FormerlySerializedAs("ongoingTagRequirements")] private GameplayTagRequirements _ongoingTagRequirements = new();
+        [SerializeField] private GameplayTagRequirements _ongoingTagRequirements = new();
 
         [Tooltip("맞추면 GE를 제거한다. 적용도 막는다.")]
-        [SerializeField] [FormerlySerializedAs("removalTagRequirements")] private GameplayTagRequirements _removalTagRequirements = new();
+        [SerializeField] private GameplayTagRequirements _removalTagRequirements = new();
 
         public GameplayTagRequirements ApplicationTagRequirements => _applicationTagRequirements;
         public GameplayTagRequirements OngoingTagRequirements => _ongoingTagRequirements;

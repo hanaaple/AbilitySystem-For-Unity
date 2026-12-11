@@ -87,7 +87,7 @@ flowchart TD
     D --> E{"GE type?"}
     E -->|Instant| F["ExecuteActiveEffectsFrom → OnApplied → 적용 알림<br/>→ Invalid Handle"]
     E -->|"Duration / Infinite"| S{"합칠 활성 GE?<br/>(스택 설정)"}
-    S -->|있음| ST["기존 GE의 Spec을 새 Spec으로 교체 · mod 다시 걸기<br/>→ 시간·주기 갱신 → 기존 Handle"]
+    S -->|있음| ST["스택 수 더하기(상한이면 overflow 처리)<br/>· 기존 GE의 Spec을 새 Spec으로 교체 · mod 다시 걸기<br/>→ 시간·주기 갱신 → 기존 Handle"]
     S -->|없음| G["활성 등록 · Handle 발급 · Component.OnActiveGameplayEffectAdded<br/>(false면 억제된 채 시작)"]
     G --> H["켜져 있으면 부여 태그 +1,<br/>period 0이면 aggregator에 mod 등록"]
     H --> I["OnApplied → 적용 알림 → (period > 0 · 적용 시 실행) 주기 1회"]
@@ -117,21 +117,31 @@ flowchart TD
 ## 수명 (Tick)
 
 - 적용 시각(`StartWorldTime`)을 기록해, 프레임 도중에 걸린 GE도 적용 뒤 흐른 시간만 센다 — 그 프레임 시간까지 깎이지 않는다.
-- 주기형은 다음 실행 시각(`NextPeriodWorldTime`)을, Duration은 끝 시각(`StartWorldTime + Duration`)을 정해 두고, Tick 때 **지금 시각이 그 시각을 넘으면** 실행·만료한다(UE: `FTimerManager`). 경계 시각에 딱 도달만 해서는 처리하지 않는다. 프레임이 길면 밀린 주기를 몰아 실행하고, 만료는 Tick 때 한꺼번에 제거. Infinite는 수동 해제까지.
+- 주기형은 다음 실행 시각(`NextPeriodWorldTime`)을, Duration은 끝 시각(`StartWorldTime + Duration`)을 정해 두고, Tick 때 **지금 시각이 그 시각을 넘으면** 실행·만료한다(UE: `FTimerManager`). 경계 시각에 딱 도달만 해서는 처리하지 않는다. 프레임이 길면 밀린 주기를 몰아 실행하고, 만료는 Tick 때 [스택 만료 정책](#스택)대로 처리한다. Infinite는 수동 해제까지.
 - 남은 시간은 `끝 시각 − 지금`.
+- **누가 Tick하나:** `AbilitySystemTicker`가 PlayerLoop의 Update 단계 끝(모든 스크립트 `Update`·코루틴 뒤, `LateUpdate` 앞)에서 살아 있는 ASC를 등록 순서대로 Tick한다. ASC가 꺼져 있거나 GameObject가 비활성이어도 GE의 시간·주기 실행·만료는 흐른다. UE도 GE 타이머를 월드 TimerManager로 돌려 Actor·컴포넌트 Tick과 무관하고, TimerManager는 액터 Tick 그룹 뒤에 돈다.
+  - 그래서 스크립트 `Update`에서 읽는 GE 상태는 지난 프레임 Tick 결과이고, `LateUpdate`에서 읽으면 이번 프레임 결과다. 적용·제거 API는 부르는 즉시 반영된다.
+  - 한 ASC의 Tick 중 콜백(제거·태그·값 변경 이벤트 구독자)이 예외를 던지면 기록하고 다음 ASC로 넘어간다.
 - 시계는 컨테이너가 읽는 `Time.timeAsDouble`이라 `timeScale`을 따르고, 절대 시각(적용·다음 주기·끝 시각)은 double이다. UE GAS는 이 값들을 float로 두고 타이머 내부만 double로 잰다.
 
-## 스택 (스택 수 1)
+## 스택
 
 | 설정 | 의미 |
 |---|---|
-| `stackingType` = None | 같은 GE를 다시 걸면 활성 GE가 하나 더 생긴다 |
+| `StackingType` = None | 같은 GE를 다시 걸면 활성 GE가 하나 더 생긴다 |
 | AggregateByTarget | 대상에 같은 GE가 있으면 합친다 |
 | AggregateBySource | 같은 시전자 ASC가 건 같은 GE만 합친다 |
-| `stackDurationRefreshPolicy` | 합칠 때 지속 시간을 처음부터 다시 셀지 |
-| `stackPeriodResetPolicy` | 합칠 때 주기를 지금부터 다시 셀지(리셋하면 "적용 시 실행"도 다시) |
+| `StackLimitCount` | 스택 수 상한. 0 이하면 상한 없음 |
+| `StackDurationRefreshPolicy` | 합칠 때 지속 시간을 처음부터 다시 셀지 |
+| `StackPeriodResetPolicy` | 합칠 때 주기를 지금부터 다시 셀지(리셋하면 "적용 시 실행"도 다시) |
+| `StackExpirationPolicy` | 지속 시간이 끝났을 때 — 통째로 제거(ClearEntireStack) / 스택 하나 빼고 지속 시간 다시 시작, 마지막 스택이면 제거(RemoveSingleStackAndRefreshDuration) / 제거 없이 지속 시간 다시 시작(RefreshDuration) |
+| `OverflowEffects` · `DenyOverflowApplication` · `ClearStackOnOverflow` | 넘칠 때 대신 걸 GE, 그 적용을 거부할지, 거부하면서 스택을 통째로 지울지 |
 
-합칠 때 새 GE를 만들지 않고 기존 GE의 시간을 갱신하며, **Spec은 새 적용의 것으로 바꾼다**(UE와 같음) — 레벨·컨텍스트·SetByCaller 값·magnitude가 새 적용 기준이 되고, 걸려 있던 modifier는 새 magnitude로 다시 걸린다. 부여 태그는 같은 GE라 그대로다. UE는 스택 수도 더한다 — 스택 수 2 이상(상한·스택 수만큼 세기·만료 정책)은 🔜.
+- **합치기:** 새 GE를 만들지 않고 기존 GE에 스택 수를 더해 상한에서 자르고, **Spec은 새 적용의 것으로 바꾼다**(UE와 같음) — 레벨·컨텍스트·SetByCaller 값·magnitude가 새 적용 기준이 된다. 그다음 갱신 정책대로 시간·주기를 다시 센다. 부여 태그는 같은 GE라 그대로다.
+- **스택 수만큼 쌓기:** modifier magnitude와 Execution 출력은 스택 수만큼 쌓아 건다 — 연산의 기준값(bias)을 뺀 몫에 스택 수를 곱하고(MultiplyCompound는 거듭제곱), Override는 그대로(UE `ComputeStackedModifierMagnitude`). GE의 `FactorInStackCount`를 끄면 modifier는 한 스택 값으로 걸리고, Execution은 출력에 `MarkStackCountHandledManually()`를 부르면 스택 수를 직접 반영한 것으로 보고 다시 쌓지 않는다.
+- **스택 빼기:** 제거 API에 뺄 스택 수를 주면 스택만 빼고, 남는 스택이 없으면 GE를 제거한다. 스택 수가 바뀌면 GE 이벤트 `OnStackChanged`와 부여 태그 개수 변경 이벤트로 알린다.
+- **넘침(overflow):** 합칠 때 스택이 상한에 차 있거나 넘치면 `OverflowEffects`를 걸고, 거부 설정이면 적용을 거부한다(Clear면 기존 스택도 지운다). UE 5.8처럼 새로 만들 때도 스택 수 0에서 넘침 처리를 거쳐, `OverflowEffects`가 첫 적용에도 걸린다.
+  - 적용 중에 `OverflowEffects`가 그 GE를 지우면 Invalid 핸들을 돌려주고 적용 알림을 보내지 않는다. UE는 이때도 유효 핸들과 적용 알림을 보낸다(효과는 어느 쪽도 남지 않음).
 
 ## Context · Spec 부가 정보
 
@@ -221,11 +231,12 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `UGameplayEffect` (정의) | `GameplayEffectAsset` (ScriptableObject) | 정의를 데이터 에셋으로. 런타임 타입과 구분하려 `Asset` 접미어 |
 | `FGameplayEffectSpec` | `GameplayEffectSpec` (class) | 정의/런타임 분리 그대로. 대상별 복제는 명시적 `Clone()` |
 | `FActiveGameplayEffect` | `ActiveGameplayEffect` | 적용 시각 기반 수명. UE의 GE별 타이머 대신 컨테이너 Tick 한 루프에서, 타이머처럼 예약 시각을 넘으면 실행·만료 |
+| 월드 `FTimerManager`(GE 타이머를 돌리는 주체) | `AbilitySystemTicker` | PlayerLoop Update 단계 끝에서 모든 ASC를 Tick — ASC·GameObject 활성 여부와 무관 |
 | `FGameplayModifierInfo` / `FGameplayEffectModifierMagnitude` | `GameplayModifier` / `GameplayEffectModifierMagnitude` | 연산 6종으로 축소 |
 | `UGameplayEffectExecutionCalculation` + `FGameplayEffectExecutionDefinition` | `GameplayEffectExecution` + `GameplayEffectExecutionDefinition` | SO가 임의 클래스를 못 담아 AQN으로 저장. `PassedInTags`·Conditional GE·Transient 집계기 없음 |
 | `UGameplayModMagnitudeCalculation` + `FCustomCalculationBasedFloat` | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedFloat` | Execution처럼 AQN으로 저장. 외부 의존 재계산·이름 키 SetByCaller 조회·Blueprint 전용 함수·네트워크 권한 없음 |
 | `UGameplayEffectComponent` | `GameplayEffectComponent` | 같은 훅 지점 |
-| 스택(`StackingType`·갱신 정책·스택 수) | 스택 수 1 | 합치기·시간 갱신·Spec 교체 |
+| 스택(`StackingType`·상한·갱신·만료 정책·overflow·`bFactorInStackCount`) | 같음 | 지속 시간 연장(`ExtendDuration`) 갱신 정책은 🔜. 같은 스택 수로 다시 걸려도(상한) 새 Spec magnitude로 modifier를 다시 건다(UE는 스택 수가 바뀔 때만 갱신). 적용 중 overflow가 그 GE를 지우면 Invalid |
 | `FGameplayEffectQuery` | `GameplayEffectQuery` | 블루프린트 델리게이트·서버 권한 검사 없음 |
 | `FGameplayEffectContext::AddHitResult` · `Duplicate` | 같음(`RaycastHit` 하나) | Origin·공유 포인터 없음 |
 | `FGameplayEffectSpec::SetDuration` | `SetDuration` | 잠금·지속 시간 캡처 없음 |
@@ -238,7 +249,8 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 
 | 항목 | 내용 |
 |---|---|
-| GE 스택 수 2 이상 | 상한·스택 수만큼 modifier 세기·만료 정책 |
+| 스택 지속 시간 연장 | 합칠 때 남은 시간에 지속 시간을 더하는 갱신 정책(UE `ExtendDuration`) |
+| GE 에셋·시전자로 제거 | 그 GE 에셋으로 걸린 활성 GE를 (시전자를 주면 그 시전자 것만) 지우거나 스택을 빼는 ASC API(UE `RemoveActiveGameplayEffectBySourceEffect`) |
 | Gameplay Cue | GE 적용/해제 시 연출 트리거 |
 | ScalableFloat 커브 | Magnitude를 Level 커브로 (현재 고정 float) |
 | Execution 부가 | Transient 집계기 · `PassedInTags` · Conditional GE |

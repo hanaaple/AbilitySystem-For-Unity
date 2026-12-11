@@ -111,7 +111,7 @@ _asc.RemoveActiveGameplayEffect(handle);
 | `UGameplayEffectExecutionCalculation` | `GameplayEffectExecution` (+ Calculation Modifiers) | ✅ | 복합 계산 훅 → [gameplay-effect](gameplay-effect.md) |
 | AttributeBased Magnitude / 캡처 | `AttributeBasedFloat` · `GameplayEffectAttributeCaptureSpec` | ✅ | snapshot/live → [capture](capture.md) |
 | `UGameplayEffectComponent` | Asset Tags · Granted Tags · Target Tag Requirements · Remove Other | ✅ | 부가 Component(Chance to Apply 등)는 🔜 |
-| GE Stack | 스택 수 1(합치기·시간 갱신) | ✅ | 스택 수 2 이상은 🔜 |
+| GE Stack | 스택 수·상한·갱신·만료 정책·overflow | ✅ | → [gameplay-effect](gameplay-effect.md#스택) |
 | `FGameplayEffectQuery` · 태그로 GE 찾기/제거 | `GameplayEffectQuery` + ASC 질의 API | ✅ | |
 | `GameplayTags` 모듈 | `GameplayTag` · `GameplayTagContainer` · `GameplayTagQuery` · `GameplayTagsManager` + 에디터 | ✅ | → [gameplay-tag](gameplay-tag.md) |
 | `FGameplayTagCountContainer` | `GameplayTagCountContainer` | ✅ | ASC 소유 태그·Loose 태그·태그 이벤트 |

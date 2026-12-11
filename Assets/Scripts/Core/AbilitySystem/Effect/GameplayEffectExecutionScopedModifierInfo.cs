@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -14,14 +13,14 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public class GameplayEffectExecutionScopedModifierInfo
     {
-        [SerializeField] [FormerlySerializedAs("capturedAttribute")] private GameplayEffectAttributeCaptureDefinition _capturedAttribute;
-        [SerializeField] [FormerlySerializedAs("modifierOp")] private GameplayModifierOperation _modifierOp;
-        [SerializeField] [FormerlySerializedAs("modifierMagnitude")] private GameplayEffectModifierMagnitude _modifierMagnitude = GameplayEffectModifierMagnitude.CreateDefault();
+        [SerializeField] private GameplayEffectAttributeCaptureDefinition _capturedAttribute;
+        [SerializeField] private GameplayModifierOperation _modifierOp;
+        [SerializeField] private GameplayEffectModifierMagnitude _modifierMagnitude = GameplayEffectModifierMagnitude.CreateDefault();
         [Tooltip("이 modifier가 적용되려면 Source가 갖춰야 할 태그 조건.")]
-        [SerializeField] [FormerlySerializedAs("sourceTags")] private GameplayTagRequirements _sourceTags = new();
+        [SerializeField] private GameplayTagRequirements _sourceTags = new();
 
         [Tooltip("이 modifier가 적용되려면 Target이 갖춰야 할 태그 조건.")]
-        [SerializeField] [FormerlySerializedAs("targetTags")] private GameplayTagRequirements _targetTags = new();
+        [SerializeField] private GameplayTagRequirements _targetTags = new();
 
         /// <summary>이 modifier를 거는 캡처 어트리뷰트.</summary>
         public GameplayEffectAttributeCaptureDefinition CapturedAttribute => _capturedAttribute;

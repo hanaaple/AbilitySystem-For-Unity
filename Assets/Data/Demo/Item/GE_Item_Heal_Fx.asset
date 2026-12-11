@@ -12,17 +12,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbfbc065558b85245af777d65720a126, type: 3}
   m_Name: GE_Item_Heal_Fx
   m_EditorClassIdentifier: Assembly-CSharp::Core.AbilitySystem.Effect.GameplayEffectAsset
-  description: "\uD68C\uBCF5 \uC544\uC774\uD15C\uC758 \uC5F0\uCD9C\uC6A9. \uC7A0\uAE50
+  _description: "\uD68C\uBCF5 \uC544\uC774\uD15C\uC758 \uC5F0\uCD9C\uC6A9. \uC7A0\uAE50
     State.Healing \uD0DC\uADF8\uB97C \uBD99\uC5EC \uD68C\uBCF5 \uC5F0\uCD9C\uC744
     \uCF20\uB2E4."
-  type: 2
-  duration: 1.2
+  _type: 2
+  _duration: 1.2
   _period:
     _value: 0
-  executePeriodicEffectOnApplication: 1
-  modifiers: []
-  executions: []
-  gameplayEffectComponents:
+    _curve:
+      _curveTable: {fileID: 0}
+      _rowName: 
+  _executePeriodicEffectOnApplication: 1
+  _stackingType: 0
+  _stackLimitCount: 0
+  _stackDurationRefreshPolicy: 0
+  _stackPeriodResetPolicy: 0
+  _stackExpirationPolicy: 0
+  _factorInStackCount: 1
+  _overflowEffects: []
+  _denyOverflowApplication: 0
+  _clearStackOnOverflow: 0
+  _modifiers: []
+  _executions: []
+  _gameplayEffectComponents:
   - rid: 8482666728725676141
   references:
     version: 2
@@ -30,14 +42,14 @@ MonoBehaviour:
     - rid: 8482666728725676141
       type: {class: TargetTagsGameplayEffectComponent, ns: Core.AbilitySystem.GameplayEffectComponents, asm: Core}
       data:
-        inheritableGrantedTagsContainer:
+        _inheritableGrantedTagsContainer:
           _combinedTags:
             _gameplayTags:
-            - name:
-                name: State.Healing
+            - _name:
+                _name: State.Healing
           _added:
             _gameplayTags:
-            - name:
-                name: State.Healing
+            - _name:
+                _name: State.Healing
           _removed:
             _gameplayTags: []

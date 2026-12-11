@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Core.Common;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -11,13 +10,13 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public struct GameplayEffectModifierMagnitude
     {
-        [SerializeField] [FormerlySerializedAs("magnitudeCalculationType")] private MagnitudeCalculationType _magnitudeCalculationType;
+        [SerializeField] private MagnitudeCalculationType _magnitudeCalculationType;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.ScalableFloat)]
         [SerializeField] private ScalableFloat _scalableFloatMagnitude;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.AttributeBased)]
-        [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedFloat _attributeBasedMagnitude;
+        [SerializeField] private AttributeBasedFloat _attributeBasedMagnitude;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.CustomCalculationClass)]
         [SerializeField] private CustomCalculationBasedFloat _customMagnitude;

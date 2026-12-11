@@ -1715,7 +1715,7 @@ namespace Test.Editor
             return container;
         }
 
-        // 에디터에선 ASC.Update가 돌지 않아 시간을 흘린 뒤 컨테이너 Tick을 직접 부른다.
+        // 에디터에선 AbilitySystemTicker가 돌지 않아 시간을 흘린 뒤 컨테이너 Tick을 직접 부른다.
         private static void Tick(AbilitySystemComponent asc, float deltaTime)
         {
             AdvanceClock(asc, deltaTime).Tick();
