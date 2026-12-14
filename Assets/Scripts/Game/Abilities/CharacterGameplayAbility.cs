@@ -38,7 +38,8 @@ namespace Game.Abilities
             {
                 // 초기값이 없는(0) 캐릭터는 기본 속도로 본다
                 float attackSpeed = abilitySystemComponent.GetAttributeCurrentValue(CharacterAttributeSet.AttackSpeedAttribute);
-                spec.SetDuration(spec.Duration / (attackSpeed > 0f ? attackSpeed : 1f));
+                // 잠가야 적용 때 정의로 다시 계산한 값이 덮어쓰지 않는다
+                spec.SetDuration(spec.Duration / (attackSpeed > 0f ? attackSpeed : 1f), true);
             }
 
             ApplyGameplayEffectSpecToOwner(handle, gameObjectInfo, spec);

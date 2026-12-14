@@ -307,7 +307,7 @@ namespace Test
         private IEnumerator DeactivateWhileStacked()
         {
             GameplayEffectAsset single = MakeStackingEffect(GameplayEffectStackingType.AggregateByTarget, MakeModifier(CharacterAttributeSet.SpeedAttribute, 10f));
-            SetPrivateField(single, "_duration", 0.5f);
+            SetPrivateField(single, "_durationMagnitude", MakeScalableMagnitude(0.5f));
             SetPrivateField(single, "_stackExpirationPolicy", GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration);
 
             AbilitySystemComponent inactiveObject = MakeAsc("Lifecycle_StackInactive");
@@ -370,7 +370,7 @@ namespace Test
             cloneObject.SetActive(false);
 
             GameplayEffectAsset brief = MakeEffect(GameplayEffectType.Duration, MakeModifier(CharacterAttributeSet.SpeedAttribute, 5f));
-            SetPrivateField(brief, "_duration", 0.3f);
+            SetPrivateField(brief, "_durationMagnitude", MakeScalableMagnitude(0.3f));
             clone.ApplyGameplayEffectToSelf(brief);
             bool appliedWhileOff = CountEffects(clone, brief) == 1 && Approx(Speed(clone), 5f);
             yield return new WaitForSeconds(0.5f);
@@ -387,7 +387,7 @@ namespace Test
         private IEnumerator TickSurvivesDestroyAndSpawnInCallback()
         {
             GameplayEffectAsset brief = MakeEffect(GameplayEffectType.Duration, MakeModifier(CharacterAttributeSet.SpeedAttribute, 1f));
-            SetPrivateField(brief, "_duration", 0.1f);
+            SetPrivateField(brief, "_durationMagnitude", MakeScalableMagnitude(0.1f));
 
             AbilitySystemComponent destroyer = MakeAsc("Lifecycle_TickDestroyer");
             AbilitySystemComponent victim = MakeAsc("Lifecycle_TickVictim");
@@ -563,9 +563,9 @@ namespace Test
         private IEnumerator RegistrationFollowsScenes()
         {
             GameplayEffectAsset lasting = MakeEffect(GameplayEffectType.Duration, MakeModifier(CharacterAttributeSet.SpeedAttribute, 1f));
-            SetPrivateField(lasting, "_duration", 100f);
+            SetPrivateField(lasting, "_durationMagnitude", MakeScalableMagnitude(100f));
             GameplayEffectAsset brief = MakeEffect(GameplayEffectType.Duration, MakeModifier(CharacterAttributeSet.SpeedAttribute, 1f));
-            SetPrivateField(brief, "_duration", 0.2f);
+            SetPrivateField(brief, "_durationMagnitude", MakeScalableMagnitude(0.2f));
 
             IList registered = TickerRegistered();
             Scene extraScene = SceneManager.CreateScene("Lifecycle_ExtraScene");
@@ -594,7 +594,7 @@ namespace Test
         private IEnumerator PausesWithTimeScale()
         {
             GameplayEffectAsset brief = MakeEffect(GameplayEffectType.Duration, MakeModifier(CharacterAttributeSet.SpeedAttribute, 3f));
-            SetPrivateField(brief, "_duration", 0.3f);
+            SetPrivateField(brief, "_durationMagnitude", MakeScalableMagnitude(0.3f));
 
             AbilitySystemComponent asc = MakeAsc("Lifecycle_TimeScale");
             ActiveGameplayEffectHandle handle = asc.ApplyGameplayEffectToSelf(brief);
@@ -617,7 +617,7 @@ namespace Test
         private IEnumerator TickIsolatesCallbackException()
         {
             GameplayEffectAsset brief = MakeEffect(GameplayEffectType.Duration, MakeModifier(CharacterAttributeSet.SpeedAttribute, 1f));
-            SetPrivateField(brief, "_duration", 0.1f);
+            SetPrivateField(brief, "_durationMagnitude", MakeScalableMagnitude(0.1f));
 
             AbilitySystemComponent thrower = MakeAsc("Lifecycle_TickThrower");
             AbilitySystemComponent next = MakeAsc("Lifecycle_TickAfterThrower");
@@ -730,7 +730,7 @@ namespace Test
         private GameplayEffectAsset MakeStackingEffect(GameplayEffectStackingType stackingType, GameplayModifier modifier)
         {
             GameplayEffectAsset ge = MakeEffect(GameplayEffectType.Duration, modifier);
-            SetPrivateField(ge, "_duration", 100f);
+            SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(100f));
             SetPrivateField(ge, "_stackingType", stackingType);
             return ge;
         }
@@ -802,6 +802,14 @@ namespace Test
             }
 
             throw new InvalidOperationException($"필드 '{name}'을 {type.Name}에서 찾지 못함.");
+        }
+
+        private static GameplayEffectModifierMagnitude MakeScalableMagnitude(float value)
+        {
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(value));
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
         }
 
         private static void SetPrivateField(object target, string name, object value)

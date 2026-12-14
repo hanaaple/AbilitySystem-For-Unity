@@ -85,6 +85,8 @@ namespace Test.Editor
                 RunStackPeriodPolicyChecks(asc, Check);
                 RunStackOverflowEdgeChecks(asc, grantedTag, Check);
                 RunStackExpirationEdgeChecks(asc, grantedTag, Check);
+                RunStackDurationExtendChecks(asc, grantedTag, Check);
+                RunDurationMagnitudeChecks(asc, grantedTag, Check);
                 RunStackCountEdgeChecks(asc, grantedTag, Check);
                 RunFactorInStackCountChecks(asc, grantedTag, Check);
                 RunStackInhibitChecks(asc, grantedTag, Check);
@@ -472,7 +474,7 @@ namespace Test.Editor
             asc.RemoveActiveGameplayEffect(n1);
 
             GameplayEffectAsset periodic = MakePeriodicEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 10f));
-            SetPrivateField(periodic, "_duration", 4f);
+            SetPrivateField(periodic, "_durationMagnitude", MakeScalableMagnitude(4f));
             SetPrivateField(periodic, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
             SetPrivateField(periodic, "_stackExpirationPolicy", GameplayEffectStackingExpirationPolicy.RefreshDuration);
             SetBase(asc, health, 100f);
@@ -840,7 +842,7 @@ namespace Test.Editor
             GameplayEffectAsset MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy expirationPolicy)
             {
                 GameplayEffectAsset ge = MakePeriodicEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 10f));
-                SetPrivateField(ge, "_duration", 3f);
+                SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(3f));
                 SetPrivateField(ge, "_executePeriodicEffectOnApplication", false);
                 SetPrivateField(ge, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
                 SetPrivateField(ge, "_stackExpirationPolicy", expirationPolicy);
@@ -1099,7 +1101,7 @@ namespace Test.Editor
             check("X-9 RemoveSingleStack 스택 3: 만료마다 하나씩(OnStackChanged (2,3)·(1,2)), 마지막엔 OnStackChanged 없이 제거 알림 1번", firstExpiry && secondExpiry && lastExpiry && stackEvents.Count == 2 && stackEvents[0] == (2, 3) && stackEvents[1] == (1, 2) && removedEvents == 1);
 
             GameplayEffectAsset periodic = MakePeriodicEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 10f));
-            SetPrivateField(periodic, "_duration", 4.5f);
+            SetPrivateField(periodic, "_durationMagnitude", MakeScalableMagnitude(4.5f));
             SetPrivateField(periodic, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
             SetPrivateField(periodic, "_stackExpirationPolicy", GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration);
             SetPrivateField(periodic, "_stackPeriodResetPolicy", GameplayEffectStackingPeriodPolicy.NeverReset);
@@ -1126,6 +1128,278 @@ namespace Test.Editor
 
             UnityEngine.Object.DestroyImmediate(single);
             UnityEngine.Object.DestroyImmediate(periodic);
+        }
+
+        // ── DU. 지속 시간 magnitude — 만들 때(Source 캡처 뒤)·적용 때(Target 캡처 뒤) 계산, 잠금 (UE 5.8 GameplayEffect.cpp:1791·1852·1866·1928·4429) ──
+        private static void RunDurationMagnitudeChecks(AbilitySystemComponent asc, GameplayTag grantedTag, Action<string, bool> check)
+        {
+            ActiveGameplayEffectsContainer container = GetContainer(asc);
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            SetBase(asc, health, 100f);
+            GameplayTag durationTag = OtherTag.GetTag();
+
+            GameplayEffectAsset scalable = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+            GameplayEffectSpec scalableSpec = asc.MakeOutgoingSpec(scalable);
+            ActiveGameplayEffectHandle d1 = asc.ApplyGameplayEffectSpecToSelf(scalableSpec);
+            check("DU-1 ScalableFloat 4초: 만들 때 Spec 지속 시간 4, 걸린 GE도 4", Approx(scalableSpec.Duration, 4f) && Approx(asc.GetActiveGameplayEffect(d1).GetDuration(), 4f));
+            asc.RemoveActiveGameplayEffect(d1);
+
+            GameplayEffectAsset byCaller = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+            SetPrivateField(byCaller, "_durationMagnitude", MakeSetByCallerMagnitude(durationTag));
+            int errorLogs = 0;
+            Application.LogCallback countErrors = (message, stackTrace, type) =>
+            {
+                if (type == LogType.Error)
+                {
+                    errorLogs++;
+                }
+            };
+            Application.logMessageReceived += countErrors;
+            ActiveGameplayEffectHandle d3;
+            try
+            {
+                GameplayEffectSpec callerSpec = asc.MakeOutgoingSpec(byCaller);
+                float durationBeforeSet = callerSpec.Duration;
+                callerSpec.SetSetByCallerMagnitude(durationTag, 3f);
+                ActiveGameplayEffectHandle d2 = asc.ApplyGameplayEffectSpecToSelf(callerSpec);
+                check($"DU-2 SetByCaller: 만든 뒤 값을 넣어도 적용 때 다시 계산해 3초 (만들 때 {durationBeforeSet:0.##} — 값이 없어 1)", Approx(durationBeforeSet, 1f) && Approx(asc.GetActiveGameplayEffect(d2).GetDuration(), 3f));
+                asc.RemoveActiveGameplayEffect(d2);
+
+                d3 = asc.ApplyGameplayEffectToSelf(byCaller);
+            }
+            finally
+            {
+                Application.logMessageReceived -= countErrors;
+            }
+
+            check($"DU-3 SetByCaller 값을 안 넣으면 에러 없이 1초(UE 기본값) (관측 에러 {errorLogs})", Approx(asc.GetActiveGameplayEffect(d3).GetDuration(), 1f) && errorLogs == 0);
+            asc.RemoveActiveGameplayEffect(d3);
+
+            GameplayEffectAsset byTarget = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+            SetPrivateField(byTarget, "_durationMagnitude", MakeAttributeBasedMagnitude(new GameplayEffectAttributeCaptureDefinition(health, AttributeCaptureSource.Target, false), 0.04f));
+            GameplayEffectSpec targetSpec = asc.MakeOutgoingSpec(byTarget);
+            ActiveGameplayEffectHandle d4 = asc.ApplyGameplayEffectSpecToSelf(targetSpec);
+            check($"DU-4 AttributeBased(Target Health 100 × 0.04): 만들 때는 대상이 없어 계산 못 함(0), 적용 때 4초 (만들 때 {targetSpec.Duration:0.##})", Approx(targetSpec.Duration, 0f) && Approx(asc.GetActiveGameplayEffect(d4).GetDuration(), 4f));
+            asc.RemoveActiveGameplayEffect(d4);
+
+            GameplayEffectAsset bySource = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+            SetPrivateField(bySource, "_durationMagnitude", MakeAttributeBasedMagnitude(new GameplayEffectAttributeCaptureDefinition(health, AttributeCaptureSource.Source, true), 0.03f));
+            GameplayEffectSpec sourceSpec = asc.MakeOutgoingSpec(bySource, asc.MakeEffectContext());
+            SetBase(asc, health, 50f);
+            ActiveGameplayEffectHandle d5 = asc.ApplyGameplayEffectSpecToSelf(sourceSpec);
+            check($"DU-5 AttributeBased(Source Health 스냅샷 100 × 0.03): 만들 때 3초, 그 뒤 Health가 50이 돼도 3초 (만들 때 {sourceSpec.Duration:0.##})", Approx(sourceSpec.Duration, 3f) && Approx(asc.GetActiveGameplayEffect(d5).GetDuration(), 3f));
+            asc.RemoveActiveGameplayEffect(d5);
+            SetBase(asc, health, 100f);
+
+            GameplayEffectSpec unlockedSpec = asc.MakeOutgoingSpec(scalable);
+            unlockedSpec.SetDuration(2f, false);
+            ActiveGameplayEffectHandle d6 = asc.ApplyGameplayEffectSpecToSelf(unlockedSpec);
+            check("DU-6 잠그지 않고 2초로 바꾸면 적용 때 정의로 다시 계산해 4초(UE와 같음)", Approx(asc.GetActiveGameplayEffect(d6).GetDuration(), 4f));
+            asc.RemoveActiveGameplayEffect(d6);
+
+            GameplayEffectSpec lockedSpec = asc.MakeOutgoingSpec(scalable);
+            lockedSpec.SetDuration(2f, true);
+            lockedSpec.SetDuration(9f, false);
+            ActiveGameplayEffectHandle d7 = asc.ApplyGameplayEffectSpecToSelf(lockedSpec);
+            check("DU-7 잠그면 뒤 SetDuration·적용 때 재계산 모두 무시 — 2초", Approx(lockedSpec.Duration, 2f) && Approx(asc.GetActiveGameplayEffect(d7).GetDuration(), 2f));
+            asc.RemoveActiveGameplayEffect(d7);
+
+            GameplayEffectAsset extend = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(extend, "_stackDurationRefreshPolicy", GameplayEffectStackingDurationPolicy.ExtendDuration);
+            ActiveGameplayEffectHandle d8 = asc.ApplyGameplayEffectToSelf(extend);
+            AdvanceTime(container, 1f);
+            asc.ApplyGameplayEffectToSelf(extend);
+            asc.SetActiveGameplayEffectLevel(d8, 2f);
+            check("DU-8 걸린 GE의 레벨을 바꿔도 지속 시간을 다시 계산하지 않는다 — 늘어난 7초 그대로(UE도 만료 타이머는 그대로)", Approx(asc.GetActiveGameplayEffect(d8).GetTimeRemaining(container.GetWorldTime()), 7f));
+            asc.RemoveActiveGameplayEffect(d8);
+
+            UnityEngine.Object.DestroyImmediate(scalable);
+            UnityEngine.Object.DestroyImmediate(byCaller);
+            UnityEngine.Object.DestroyImmediate(byTarget);
+            UnityEngine.Object.DestroyImmediate(bySource);
+            UnityEngine.Object.DestroyImmediate(extend);
+            SetBase(asc, health, 100f);
+        }
+
+        // ── ED. 스택 지속 시간 연장(ExtendDuration)·최대 지속 시간 (UE 5.8 GameplayEffect.cpp:4271·4301·4446·4468) ──
+        private static void RunStackDurationExtendChecks(AbilitySystemComponent asc, GameplayTag grantedTag, Action<string, bool> check)
+        {
+            ActiveGameplayEffectsContainer container = GetContainer(asc);
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            SetBase(asc, health, 100f);
+
+            // 4초 GE를 걸고 1초 뒤(남은 3초) 다시 건다 → 합친 뒤 남은 시간, 그 시간이 다 지나 만료된 뒤의 결과
+            var durationPolicies = new[]
+            {
+                (Policy: GameplayEffectStackingDurationPolicy.RefreshOnSuccessfulApplication, Remaining: 4f, Restart: 4f),
+                (Policy: GameplayEffectStackingDurationPolicy.NeverRefresh, Remaining: 3f, Restart: 4f),
+                (Policy: GameplayEffectStackingDurationPolicy.ExtendDuration, Remaining: 7f, Restart: 7f),
+            };
+            var expirationPolicies = (GameplayEffectStackingExpirationPolicy[])Enum.GetValues(typeof(GameplayEffectStackingExpirationPolicy));
+            int number = 1;
+            foreach ((GameplayEffectStackingDurationPolicy durationPolicy, float expectedRemaining, float expectedRestart) in durationPolicies)
+            {
+                foreach (GameplayEffectStackingExpirationPolicy expirationPolicy in expirationPolicies)
+                {
+                    GameplayEffectAsset ge = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+                    SetPrivateField(ge, "_stackDurationRefreshPolicy", durationPolicy);
+                    SetPrivateField(ge, "_stackExpirationPolicy", expirationPolicy);
+                    ActiveGameplayEffectHandle handle = asc.ApplyGameplayEffectToSelf(ge);
+                    AdvanceTime(container, 1f);
+                    asc.ApplyGameplayEffectToSelf(ge);
+                    float remaining = asc.GetActiveGameplayEffect(handle).GetTimeRemaining(container.GetWorldTime());
+                    AdvanceTime(container, remaining + 0.1f);
+                    ActiveGameplayEffect afterExpiry = asc.GetActiveGameplayEffect(handle);
+
+                    bool expiredAsPolicy;
+                    string expectation;
+                    if (expirationPolicy == GameplayEffectStackingExpirationPolicy.ClearEntireStack)
+                    {
+                        expiredAsPolicy = afterExpiry == null;
+                        expectation = "제거";
+                    }
+                    else
+                    {
+                        int expectedStack = expirationPolicy == GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration ? 1 : 2;
+                        expiredAsPolicy = afterExpiry != null && afterExpiry.Spec.StackCount == expectedStack && Approx(afterExpiry.GetTimeRemaining(container.GetWorldTime()), expectedRestart);
+                        expectation = $"스택 {expectedStack}·지속 시간 {expectedRestart}초로 다시 시작";
+                    }
+
+                    check($"ED-{number} {durationPolicy} × {expirationPolicy}: 1초 뒤 다시 걸면 남은 {expectedRemaining}초, 만료되면 {expectation} (관측 {remaining:0.##})", Approx(remaining, expectedRemaining) && expiredAsPolicy);
+                    number++;
+
+                    if (afterExpiry != null)
+                    {
+                        asc.RemoveActiveGameplayEffect(handle);
+                    }
+
+                    UnityEngine.Object.DestroyImmediate(ge);
+                }
+            }
+
+            GameplayEffectAsset extend = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(extend, "_stackDurationRefreshPolicy", GameplayEffectStackingDurationPolicy.ExtendDuration);
+            ActiveGameplayEffectHandle e1 = asc.ApplyGameplayEffectToSelf(extend);
+            AdvanceTime(container, 1f);
+            asc.ApplyGameplayEffectToSelf(extend);
+            AdvanceTime(container, 2f);
+            asc.ApplyGameplayEffectToSelf(extend);
+            ActiveGameplayEffect thrice = asc.GetActiveGameplayEffect(e1);
+            check("ED-10 세 번 걸면 매번 남은 시간에 더한다 — 3+4=7, 2초 뒤 5+4=9, 스택 3", Approx(thrice.GetTimeRemaining(container.GetWorldTime()), 9f) && Approx(thrice.GetDuration(), 9f) && thrice.Spec.StackCount == 3);
+            asc.RemoveActiveGameplayEffect(e1);
+
+            ActiveGameplayEffectHandle s1 = asc.ApplyGameplayEffectToSelf(extend);
+            AdvanceTime(container, 1f);
+            var shortSpec = new GameplayEffectSpec(extend, new GameplayEffectContextHandle(new GameplayEffectContext()));
+            shortSpec.SetDuration(2f, true);
+            asc.ApplyGameplayEffectSpecToSelf(shortSpec);
+            check("ED-11 더하는 지속 시간은 새 적용 Spec의 값 — 잠근 Spec 2초 + 남은 3초 = 5초(잠가도 늘어난 값으로 만료), 호출측 Spec은 2초 그대로", Approx(asc.GetActiveGameplayEffect(s1).GetTimeRemaining(container.GetWorldTime()), 5f) && Approx(shortSpec.Duration, 2f));
+            asc.RemoveActiveGameplayEffect(s1);
+
+            SetPrivateField(extend, "_maxDurationMagnitude", MakeScalableMagnitude(6f));
+            ActiveGameplayEffectHandle m1 = asc.ApplyGameplayEffectToSelf(extend);
+            AdvanceTime(container, 1f);
+            asc.ApplyGameplayEffectToSelf(extend);
+            check("ED-12 최대 지속 시간 6초: 늘어난 7초를 6초로 자른다", Approx(asc.GetActiveGameplayEffect(m1).GetTimeRemaining(container.GetWorldTime()), 6f));
+            asc.RemoveActiveGameplayEffect(m1);
+
+            GameplayEffectAsset capped = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+            SetPrivateField(capped, "_maxDurationMagnitude", MakeScalableMagnitude(2.5f));
+            ActiveGameplayEffectHandle c1 = asc.ApplyGameplayEffectToSelf(capped);
+            bool cappedOnApply = Approx(asc.GetActiveGameplayEffect(c1).GetDuration(), 2.5f);
+            AdvanceTime(container, 2.6f);
+            check("ED-13 최대 지속 시간은 처음 걸 때도 자른다(UE는 합치지 않는 적용도 같은 계산) — 4초 → 2.5초, 2.6초 뒤 제거", cappedOnApply && asc.GetActiveGameplayEffect(c1) == null && asc.GetTagCount(grantedTag) == 0);
+
+            GameplayEffectAsset atLimit = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(atLimit, "_stackDurationRefreshPolicy", GameplayEffectStackingDurationPolicy.ExtendDuration);
+            SetPrivateField(atLimit, "_stackLimitCount", 1);
+            ActiveGameplayEffectHandle l1 = asc.ApplyGameplayEffectToSelf(atLimit);
+            AdvanceTime(container, 1f);
+            ActiveGameplayEffectHandle l2 = asc.ApplyGameplayEffectToSelf(atLimit);
+            check("ED-14 상한 1·거부 없음: 상한에서 다시 걸어도 적용은 이어져 늘어난다(7초), 스택 1", l1.Equals(l2) && Approx(asc.GetActiveGameplayEffect(l1).GetTimeRemaining(container.GetWorldTime()), 7f) && asc.GetCurrentStackCount(l1) == 1);
+            asc.RemoveActiveGameplayEffect(l1);
+
+            SetPrivateField(atLimit, "_denyOverflowApplication", true);
+            ActiveGameplayEffectHandle d1 = asc.ApplyGameplayEffectToSelf(atLimit);
+            AdvanceTime(container, 1f);
+            ActiveGameplayEffectHandle d2 = asc.ApplyGameplayEffectToSelf(atLimit);
+            check("ED-15 상한 1·거부: 다시 건 적용은 Invalid, 남은 시간 3초 그대로", !d2.IsValid && Approx(asc.GetActiveGameplayEffect(d1).GetTimeRemaining(container.GetWorldTime()), 3f));
+            asc.RemoveActiveGameplayEffect(d1);
+
+            GameplayEffectAsset infinite = MakePersistentEffect(GameplayEffectType.Infinite, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 10f));
+            SetPrivateField(infinite, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(infinite, "_stackDurationRefreshPolicy", GameplayEffectStackingDurationPolicy.ExtendDuration);
+            SetPrivateField(infinite, "_maxDurationMagnitude", MakeScalableMagnitude(1f));
+            ActiveGameplayEffectHandle i1 = asc.ApplyGameplayEffectToSelf(infinite);
+            AdvanceTime(container, 1f);
+            asc.ApplyGameplayEffectToSelf(infinite);
+            AdvanceTime(container, 5f);
+            ActiveGameplayEffect stillInfinite = asc.GetActiveGameplayEffect(i1);
+            check("ED-16 Infinite: ExtendDuration·최대 지속 시간이 있어도 끝나는 시간 없음, 스택 2", stillInfinite != null && stillInfinite.GetDuration() == GameplayEffectConstants.InfiniteDuration && stillInfinite.Spec.StackCount == 2);
+            asc.RemoveActiveGameplayEffect(i1);
+
+            GameplayEffectAsset neverCapped = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(neverCapped, "_stackDurationRefreshPolicy", GameplayEffectStackingDurationPolicy.NeverRefresh);
+            SetPrivateField(neverCapped, "_maxDurationMagnitude", MakeScalableMagnitude(3.5f));
+            ActiveGameplayEffectHandle n1 = asc.ApplyGameplayEffectToSelf(neverCapped);
+            AdvanceTime(container, 1f);
+            asc.ApplyGameplayEffectToSelf(neverCapped);
+            check("ED-17 NeverRefresh + 최대 3.5초: 시작 시각은 그대로, 새 Spec 지속 시간도 3.5초로 잘려 남은 2.5초", Approx(asc.GetActiveGameplayEffect(n1).GetTimeRemaining(container.GetWorldTime()), 2.5f));
+            asc.RemoveActiveGameplayEffect(n1);
+
+            // 최대 지속 시간 magnitude — 새 적용 Spec의 SetByCaller 값, SetByCaller 없음, Target 캡처(UE 5.8 GameplayEffect.cpp:1797·1866·4453)
+            GameplayTag maxDurationTag = OtherTag.GetTag();
+            GameplayEffectAsset byCaller = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateByTarget);
+            SetPrivateField(byCaller, "_stackDurationRefreshPolicy", GameplayEffectStackingDurationPolicy.ExtendDuration);
+            SetPrivateField(byCaller, "_maxDurationMagnitude", MakeSetByCallerMagnitude(maxDurationTag));
+            var firstSpec = new GameplayEffectSpec(byCaller, new GameplayEffectContextHandle(new GameplayEffectContext()));
+            firstSpec.SetSetByCallerMagnitude(maxDurationTag, 10f);
+            ActiveGameplayEffectHandle b1 = asc.ApplyGameplayEffectSpecToSelf(firstSpec);
+            AdvanceTime(container, 1f);
+            var secondSpec = new GameplayEffectSpec(byCaller, new GameplayEffectContextHandle(new GameplayEffectContext()));
+            secondSpec.SetSetByCallerMagnitude(maxDurationTag, 5f);
+            asc.ApplyGameplayEffectSpecToSelf(secondSpec);
+            check("ED-18 최대 지속 시간 SetByCaller: 처음 10초로 건 뒤 5초로 다시 걸면 새 적용 값이 이긴다 — 늘어난 7초를 5초로", Approx(asc.GetActiveGameplayEffect(b1).GetTimeRemaining(container.GetWorldTime()), 5f));
+            asc.RemoveActiveGameplayEffect(b1);
+
+            int errorLogs = 0;
+            Application.LogCallback countErrors = (message, stackTrace, type) =>
+            {
+                if (type == LogType.Error)
+                {
+                    errorLogs++;
+                }
+            };
+            Application.logMessageReceived += countErrors;
+            ActiveGameplayEffectHandle u1;
+            try
+            {
+                u1 = asc.ApplyGameplayEffectToSelf(byCaller);
+            }
+            finally
+            {
+                Application.logMessageReceived -= countErrors;
+            }
+
+            check($"ED-19 최대 지속 시간 SetByCaller 값을 안 넣으면 에러 없이 1초(UE 기본값) — 4초 → 1초 (관측 에러 {errorLogs})", Approx(asc.GetActiveGameplayEffect(u1).GetDuration(), 1f) && errorLogs == 0);
+            asc.RemoveActiveGameplayEffect(u1);
+
+            SetBase(asc, health, 100f);
+            GameplayEffectAsset byHealth = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+            SetPrivateField(byHealth, "_durationMagnitude", MakeScalableMagnitude(10f));
+            SetPrivateField(byHealth, "_maxDurationMagnitude", MakeAttributeBasedMagnitude(new GameplayEffectAttributeCaptureDefinition(health, AttributeCaptureSource.Target, false), 0.05f));
+            ActiveGameplayEffectHandle h1 = asc.ApplyGameplayEffectToSelf(byHealth);
+            check("ED-20 최대 지속 시간 AttributeBased(Target Health 100 × 0.05): 적용 때 대상을 캡처해 10초 → 5초", Approx(asc.GetActiveGameplayEffect(h1).GetDuration(), 5f));
+            asc.RemoveActiveGameplayEffect(h1);
+
+            UnityEngine.Object.DestroyImmediate(extend);
+            UnityEngine.Object.DestroyImmediate(capped);
+            UnityEngine.Object.DestroyImmediate(atLimit);
+            UnityEngine.Object.DestroyImmediate(infinite);
+            UnityEngine.Object.DestroyImmediate(neverCapped);
+            UnityEngine.Object.DestroyImmediate(byCaller);
+            UnityEngine.Object.DestroyImmediate(byHealth);
+            SetBase(asc, health, 100f);
         }
 
         // ── K 추가. 스택 빼기 경계·여러 GE 질의·aggregator 연산·재진입 ──
@@ -1445,7 +1719,7 @@ namespace Test.Editor
         {
             GameplayEffectAsset ge = MakePersistentEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 10f));
             GrantTag(ge, grantedTag);
-            SetPrivateField(ge, "_duration", 4f);
+            SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(4f));
             SetPrivateField(ge, "_stackingType", stackingType);
             return ge;
         }
@@ -2071,7 +2345,7 @@ namespace Test.Editor
         private static GameplayEffectAsset MakePersistentEffect(GameplayEffectType type, GameplayEffectComponent[] components, GameplayModifier modifier)
         {
             GameplayEffectAsset ge = MakeGameplayEffect(type, components, modifier);
-            SetPrivateField(ge, "_duration", 100f);
+            SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(100f));
             return ge;
         }
 
@@ -2088,10 +2362,7 @@ namespace Test.Editor
             object boxed = default(GameplayModifier);
             SetPrivateField(boxed, "_attribute", new GameplayAttribute(handle));
             SetPrivateField(boxed, "_operation", GameplayModifierOperation.AddBase);
-            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
-            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
-            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(magnitude));
-            SetPrivateField(boxed, "_modifierMagnitude", (GameplayEffectModifierMagnitude)magnitudeBoxed);
+            SetPrivateField(boxed, "_modifierMagnitude", MakeScalableMagnitude(magnitude));
             if (sourceTags != null)
             {
                 SetPrivateField(boxed, "_sourceTags", sourceTags);
@@ -2102,34 +2373,53 @@ namespace Test.Editor
 
         private static GameplayModifier MakeAttributeBasedModifier(GameplayAttributeHandle target, GameplayEffectAttributeCaptureDefinition captureDef, float coefficient)
         {
-            AttributeBasedFloat attributeBased = new AttributeBasedFloat();
-            SetPrivateField(attributeBased, "_backingAttribute", captureDef);
-            SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
-            SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(coefficient));
-
             object boxed = default(GameplayModifier);
             SetPrivateField(boxed, "_attribute", new GameplayAttribute(target));
             SetPrivateField(boxed, "_operation", GameplayModifierOperation.AddBase);
-            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
-            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.AttributeBased);
-            SetPrivateField(magnitudeBoxed, "_attributeBasedMagnitude", attributeBased);
-            SetPrivateField(boxed, "_modifierMagnitude", (GameplayEffectModifierMagnitude)magnitudeBoxed);
+            SetPrivateField(boxed, "_modifierMagnitude", MakeAttributeBasedMagnitude(captureDef, coefficient));
             return (GameplayModifier)boxed;
         }
 
         private static GameplayModifier MakeSetByCallerModifier(GameplayAttributeHandle handle, GameplayTag dataTag)
         {
-            object setByCallerBoxed = default(SetByCallerFloat);
-            SetPrivateField(setByCallerBoxed, "_dataTag", dataTag);
-
             object boxed = default(GameplayModifier);
             SetPrivateField(boxed, "_attribute", new GameplayAttribute(handle));
             SetPrivateField(boxed, "_operation", GameplayModifierOperation.AddBase);
+            SetPrivateField(boxed, "_modifierMagnitude", MakeSetByCallerMagnitude(dataTag));
+            return (GameplayModifier)boxed;
+        }
+
+        private static GameplayEffectModifierMagnitude MakeScalableMagnitude(float value)
+        {
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(value));
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
+        }
+
+        // 캡처값(CurrentValue) × coefficient
+        private static GameplayEffectModifierMagnitude MakeAttributeBasedMagnitude(GameplayEffectAttributeCaptureDefinition captureDef, float coefficient)
+        {
+            AttributeBasedFloat attributeBased = new AttributeBasedFloat();
+            SetPrivateField(attributeBased, "_backingAttribute", captureDef);
+            SetPrivateField(attributeBased, "_captureValueType", AttributeCaptureValueType.CurrentValue);
+            SetPrivateField(attributeBased, "_coefficient", new ScalableFloat(coefficient));
+
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.AttributeBased);
+            SetPrivateField(magnitudeBoxed, "_attributeBasedMagnitude", attributeBased);
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
+        }
+
+        private static GameplayEffectModifierMagnitude MakeSetByCallerMagnitude(GameplayTag dataTag)
+        {
+            object setByCallerBoxed = default(SetByCallerFloat);
+            SetPrivateField(setByCallerBoxed, "_dataTag", dataTag);
+
             object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
             SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.SetByCaller);
             SetPrivateField(magnitudeBoxed, "_setByCallerMagnitude", (SetByCallerFloat)setByCallerBoxed);
-            SetPrivateField(boxed, "_modifierMagnitude", (GameplayEffectModifierMagnitude)magnitudeBoxed);
-            return (GameplayModifier)boxed;
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
         }
 
         private static GameplayModifier WithOperation(GameplayModifier modifier, GameplayModifierOperation operation)

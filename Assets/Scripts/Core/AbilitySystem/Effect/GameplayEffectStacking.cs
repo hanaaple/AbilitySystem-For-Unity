@@ -14,12 +14,15 @@ namespace Core.AbilitySystem.Effect
         AggregateByTarget,
     }
 
-    /// <summary>합쳐질 때 지속 시간을 다시 시작할지.</summary>
+    /// <summary>합쳐질 때 지속 시간을 어떻게 할지.</summary>
     /// <remarks>UE: EGameplayEffectStackingDurationPolicy</remarks>
     public enum GameplayEffectStackingDurationPolicy
     {
         RefreshOnSuccessfulApplication,
         NeverRefresh,
+
+        /// <summary>새 적용의 지속 시간에 기존 GE의 남은 시간을 더해 지금부터 다시 센다.</summary>
+        ExtendDuration,
     }
 
     /// <summary>합쳐질 때 주기 타이머를 처음부터 다시 셀지.</summary>

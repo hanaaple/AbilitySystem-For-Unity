@@ -17,7 +17,116 @@ MonoBehaviour:
     State.Combat \uD0DC\uADF8\uB85C \uCE90\uB9AD\uD130\uAC00 \uCE74\uBA54\uB77C \uBC29\uD5A5\uC744
     \uBCF4\uACE0 \uC606\xB7\uB4A4\uB85C \uAC77\uB294\uB2E4."
   _type: 2
-  _duration: 1
+  _durationMagnitude:
+    _magnitudeCalculationType: 0
+    _scalableFloatMagnitude:
+      _value: 1
+      _curve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _attributeBasedMagnitude:
+      _backingAttribute:
+        _captureSource: 0
+        _attribute:
+          _attributeSetTypeName: 
+          _fieldName: 
+        _snapshot: 0
+      _captureValueType: 0
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+    _customMagnitude:
+      _calculationClass:
+        _typeName: 
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _finalLookupCurve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _setByCallerMagnitude:
+      _dataTag:
+        _name:
+          _name: 
+  _maxDurationMagnitude:
+    _magnitudeCalculationType: 0
+    _scalableFloatMagnitude:
+      _value: 0
+      _curve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _attributeBasedMagnitude:
+      _backingAttribute:
+        _captureSource: 0
+        _attribute:
+          _attributeSetTypeName: 
+          _fieldName: 
+        _snapshot: 0
+      _captureValueType: 0
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+    _customMagnitude:
+      _calculationClass:
+        _typeName: 
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _finalLookupCurve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _setByCallerMagnitude:
+      _dataTag:
+        _name:
+          _name: 
   _period:
     _value: 0
     _curve:

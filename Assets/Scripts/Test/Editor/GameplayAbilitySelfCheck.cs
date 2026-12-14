@@ -1622,6 +1622,14 @@ namespace Test.Editor
             return (GameplayModifier)boxed;
         }
 
+        private static GameplayEffectModifierMagnitude MakeScalableMagnitude(float value)
+        {
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(value));
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
+        }
+
         private static void SetPrivateField(object target, string name, object value)
         {
             FieldInfo field = target.GetType().GetField(name, NonPublicInstance);
@@ -1669,7 +1677,7 @@ namespace Test.Editor
         private static GameplayEffectAsset MakeCooldownEffect(GameplayTag cooldownTag, float duration, List<UnityEngine.Object> created)
         {
             GameplayEffectAsset effect = MakeEffect(GameplayEffectType.Duration, created);
-            SetPrivateField(effect, "_duration", duration);
+            SetPrivateField(effect, "_durationMagnitude", MakeScalableMagnitude(duration));
             TargetTagsGameplayEffectComponent grantCooldown = new TargetTagsGameplayEffectComponent();
             grantCooldown.GetConfiguredTargetTagChanges().AddTag(cooldownTag);
             SetPrivateField(effect, "_gameplayEffectComponents", new List<GameplayEffectComponent> { grantCooldown });

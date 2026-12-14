@@ -369,6 +369,8 @@ namespace Core.AbilitySystem.Effect
                 appliedSpec.SetStackCount(Mathf.Min(appliedSpec.StackCount, def.StackLimitCount));
             }
 
+            CalculateFinalDuration(appliedSpec, 0f);
+
             InternalOnActiveGameplayEffectAdded(active);
 
             def.OnApplied(this, appliedSpec);
@@ -732,13 +734,22 @@ namespace Core.AbilitySystem.Effect
                 newStackCount = Mathf.Min(newStackCount, stackLimit);
             }
 
+            // Spec을 바꾸면 남은 시간이 새 Spec 기준이 되므로 먼저 받아 둔다
+            float carryOverDuration = 0f;
+            if (def.StackDurationRefreshPolicy == GameplayEffectStackingDurationPolicy.ExtendDuration)
+            {
+                carryOverDuration = stackable.GetTimeRemaining(GetWorldTime());
+            }
+
             appliedSpec.SetStackCount(newStackCount);
             ReplaceStackedSpec(stackable, appliedSpec);
 
-            if (def.StackDurationRefreshPolicy == GameplayEffectStackingDurationPolicy.RefreshOnSuccessfulApplication)
+            if (def.StackDurationRefreshPolicy != GameplayEffectStackingDurationPolicy.NeverRefresh)
             {
                 RestartActiveGameplayEffectDuration(stackable);
             }
+
+            CalculateFinalDuration(appliedSpec, carryOverDuration);
 
             bool resetPeriod = def.StackPeriodResetPolicy == GameplayEffectStackingPeriodPolicy.ResetOnSuccessfulApplication && stackable.Spec.Period > 0f;
             if (resetPeriod)
@@ -866,6 +877,48 @@ namespace Core.AbilitySystem.Effect
         private static bool AreModsApplied(ActiveGameplayEffect active)
         {
             return !active.IsInhibited && active.Spec.Period <= 0f;
+        }
+
+        /// <summary>
+        /// 적용되는 Spec의 지속 시간을 확정한다 — 정의로 다시 계산하고(잠긴 Spec은 그대로), 넘겨받은 남은 시간을 더하고, 이 Spec으로 계산한 최대 지속 시간에서 자른다(0 이하면 제한 없음).
+        /// Duration 타입이 아니거나 지속 시간이 0이면 그대로 둔다. Target 캡처 뒤에 불러야 지속 시간·최대 지속 시간의 캡처 계산이 된다.
+        /// </summary>
+        /// <param name="carryOverDuration">합쳐지는 GE에서 넘겨받은 남은 시간(ExtendDuration). 0 이하면 더하지 않는다.</param>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::ApplyGameplayEffectSpec의 지속 시간 계산(재계산·CarryOverDuration·MaxDuration)</remarks>
+        private static void CalculateFinalDuration(GameplayEffectSpec appliedSpec, float carryOverDuration)
+        {
+            GameplayEffectAsset def = appliedSpec.Definition;
+            if (def.Type != GameplayEffectType.Duration)
+            {
+                return;
+            }
+
+            // 대상 어트리뷰트로 정하는 지속 시간은 Target 캡처를 마친 지금 계산된다
+            if (appliedSpec.AttemptCalculateDurationFromDef(out float defDuration))
+            {
+                appliedSpec.SetDuration(defDuration, false);
+            }
+
+            float finalDuration = appliedSpec.Duration;
+            if (finalDuration <= 0f)
+            {
+                return;
+            }
+
+            if (carryOverDuration > 0f)
+            {
+                finalDuration += carryOverDuration;
+            }
+
+            // 새 적용 Spec의 레벨·SetByCaller로 계산한 값이 이전 적용 것보다 우선한다. 계산하지 못하면(캡처 없음) 0 = 제한 없음
+            appliedSpec.AttemptCalculateMaxDurationFromDef(out float maxDuration);
+            if (maxDuration > 0f && finalDuration > maxDuration)
+            {
+                finalDuration = maxDuration;
+            }
+
+            // UE는 잠긴 Spec이면 이 값을 Spec에 넣지 못하고 만료 타이머에만 쓴다. 여기선 만료를 Spec 지속 시간으로 판정하므로 잠금과 상관없이 넣는다
+            appliedSpec.SetFinalDuration(finalDuration);
         }
 
         /// <summary>지속 시간을 지금부터 다시 센다.</summary>

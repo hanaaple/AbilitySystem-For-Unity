@@ -376,7 +376,7 @@ namespace Test.Editor
 
             GameplayEffectAttributeCaptureDefinition healthLive = new GameplayEffectAttributeCaptureDefinition(health, AttributeCaptureSource.Source, false);
             GameplayEffectAsset periodicGe = MakeGameplayEffect(GameplayEffectType.Duration, MakeAttributeBasedModifier(speed, healthLive, 1f, 0f, 0f));
-            SetPrivateField(periodicGe, "_duration", 100f);
+            SetPrivateField(periodicGe, "_durationMagnitude", MakeScalableMagnitude(100f));
             SetPrivateField(periodicGe, "_period", new ScalableFloat(1f));
             SetPrivateField(periodicGe, "_executePeriodicEffectOnApplication", true);
 
@@ -758,6 +758,14 @@ namespace Test.Editor
             SetPrivateField(ge, "_type", type);
             SetPrivateField(ge, "_modifiers", new List<GameplayModifier>(modifiers));
             return ge;
+        }
+
+        private static GameplayEffectModifierMagnitude MakeScalableMagnitude(float value)
+        {
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(value));
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
         }
 
         private static void SetPrivateField(object target, string name, object value)

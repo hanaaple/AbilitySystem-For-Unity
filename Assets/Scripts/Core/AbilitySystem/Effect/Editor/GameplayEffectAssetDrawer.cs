@@ -51,6 +51,14 @@ namespace Core.AbilitySystem.Effect.Editor
         private const string SourceTagsPropertyName = "_sourceTags";
         private const string TargetTagsPropertyName = "_targetTags";
 
+        // 스택 정책 경고가 읽는 필드
+        private const string TypePropertyName = "_type";
+        private const string StackingTypePropertyName = "_stackingType";
+        private const string StackDurationRefreshPolicyPropertyName = "_stackDurationRefreshPolicy";
+        private const string StackExpirationPolicyPropertyName = "_stackExpirationPolicy";
+
+        private const string ExtendDurationExpirationWarning = "Duration Refresh가 ExtendDuration인데 Expiration이 ClearEntireStack이 아니면, 스택 하나가 만료될 때 지속 시간을 늘어난 총 지속 시간으로 다시 시작한다.";
+
         private const float ListGap = 6f;                 // 기본 필드와 목록, 목록과 목록 사이
         private const float LineGap = 4f;                 // 본문 줄 사이
         private const float SectionGap = 8f;              // 묶음(대상 / Magnitude / Tags) 사이
@@ -118,6 +126,7 @@ namespace Core.AbilitySystem.Effect.Editor
             serializedObject.Update();
 
             DrawPropertiesExcluding(serializedObject, DirectlyDrawnPropertyNames);
+            DrawStackingWarnings();
             EditorGUILayout.Space(ListGap);
             DrawCollapsibleList(_componentList, _components, ComponentsTitle);
             EditorGUILayout.Space(ListGap);
@@ -126,6 +135,21 @@ namespace Core.AbilitySystem.Effect.Editor
             DrawCollapsibleList(_executionList, _executions, ExecutionsTitle);
 
             serializedObject.ApplyModifiedProperties();
+        }
+
+        /// <summary>막지는 않지만 결과가 헷갈리는 스택 정책 조합을 경고로 알린다.</summary>
+        /// <remarks>UE: UGameplayEffect::IsDataValid의 스택 정책 경고</remarks>
+        private void DrawStackingWarnings()
+        {
+            var type = (GameplayEffectType)serializedObject.FindProperty(TypePropertyName).intValue;
+            var stackingType = (GameplayEffectStackingType)serializedObject.FindProperty(StackingTypePropertyName).intValue;
+            var durationPolicy = (GameplayEffectStackingDurationPolicy)serializedObject.FindProperty(StackDurationRefreshPolicyPropertyName).intValue;
+            var expirationPolicy = (GameplayEffectStackingExpirationPolicy)serializedObject.FindProperty(StackExpirationPolicyPropertyName).intValue;
+
+            if (type == GameplayEffectType.Duration && stackingType != GameplayEffectStackingType.None && durationPolicy == GameplayEffectStackingDurationPolicy.ExtendDuration && expirationPolicy != GameplayEffectStackingExpirationPolicy.ClearEntireStack)
+            {
+                EditorGUILayout.HelpBox(ExtendDurationExpirationWarning, MessageType.Warning);
+            }
         }
 
         /// <summary>접힘 상태면 ReorderableList 대신 헤더만 그린다(ReorderableList엔 내장 foldout이 없다). 접힘 상태는 SerializedProperty.isExpanded에 저장돼 선택을 옮겨도 유지된다.</summary>

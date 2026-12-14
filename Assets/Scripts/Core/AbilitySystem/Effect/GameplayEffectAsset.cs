@@ -21,7 +21,12 @@ namespace Core.AbilitySystem.Effect
         [InspectorLabel("Effect Type")] [Indent] [SerializeField] private GameplayEffectType _type;
 
         [ConditionalShow(nameof(_type), GameplayEffectType.Duration)]
-        [InspectorLabel("Duration (s)")] [Indent] [Min(0f)] [SerializeField] private float _duration;
+        [Tooltip("지속 시간(초). 걸 때 Spec의 레벨·SetByCaller·캡처로 계산한다 — SetByCaller 값이 없으면 1.")]
+        [InspectorLabel("Duration")] [Indent] [SerializeField] private GameplayEffectModifierMagnitude _durationMagnitude = GameplayEffectModifierMagnitude.CreateDefault();
+
+        [ConditionalShow(nameof(_type), GameplayEffectType.Duration)]
+        [Tooltip("지속 시간 상한(초). 0 이하면 제한 없음. 스택 지속 시간 연장(ExtendDuration)으로 늘어난 시간도 이 값에서 자른다.")]
+        [InspectorLabel("Max Duration")] [Indent] [SerializeField] private GameplayEffectModifierMagnitude _maxDurationMagnitude = GameplayEffectModifierMagnitude.CreateDefault();
 
         [ConditionalShow(nameof(_type), ConditionalOp.NotEqual, GameplayEffectType.Instant)]
         [Tooltip("GE 레벨에서 계산한 값이 0 이하면 주기 실행 없음. 0 초과면 해당 간격마다 반복 적용.")]
@@ -81,7 +86,14 @@ namespace Core.AbilitySystem.Effect
         // TODO Gameplay Cue
 
         public GameplayEffectType Type => _type;
-        public float Duration => _duration;
+
+        /// <summary>지속 시간(초)을 정하는 magnitude. Spec을 만들 때와 적용할 때 Spec으로 계산한다.</summary>
+        /// <remarks>UE: UGameplayEffect::DurationMagnitude</remarks>
+        public GameplayEffectModifierMagnitude DurationMagnitude => _durationMagnitude;
+
+        /// <summary>지속 시간 상한(초)을 정하는 magnitude. 적용 때 Spec으로 계산하며 0 이하면 제한 없음.</summary>
+        /// <remarks>UE: UGameplayEffect::MaxDurationMagnitude</remarks>
+        public GameplayEffectModifierMagnitude MaxDurationMagnitude => _maxDurationMagnitude;
 
         /// <summary>레벨별 주기 정의. 실제 주기는 Spec 레벨로 계산한 <see cref="GameplayEffectSpec.Period"/>를 쓴다.</summary>
         /// <remarks>UE: UGameplayEffect::Period</remarks>

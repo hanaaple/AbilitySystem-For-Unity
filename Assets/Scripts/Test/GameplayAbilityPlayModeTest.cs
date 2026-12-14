@@ -128,7 +128,7 @@ namespace Test
         {
             var ge = ScriptableObject.CreateInstance<GameplayEffectAsset>();
             SetPrivateField(ge, "_type", GameplayEffectType.Duration);
-            SetPrivateField(ge, "_duration", CooldownDuration);
+            SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(CooldownDuration));
             SetPrivateField(ge, "_modifiers", new List<GameplayModifier>());
 
             var grant = new TargetTagsGameplayEffectComponent();
@@ -152,6 +152,14 @@ namespace Test
 
             _created.Add(asset);
             return asset;
+        }
+
+        private static GameplayEffectModifierMagnitude MakeScalableMagnitude(float value)
+        {
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(value));
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
         }
 
         // 기반 클래스의 private 필드(GameplayAbility의 코스트·쿨다운 칸)도 찾도록 상속 계층을 올라간다.
