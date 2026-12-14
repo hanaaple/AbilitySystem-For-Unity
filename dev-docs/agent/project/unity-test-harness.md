@@ -32,6 +32,9 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
   2. 진짜 `Keyboard`·`Mouse`를 `InputSystem.DisableDevice`, 테스트용 가상 장치를 `InputSystem.AddDevice<Keyboard>/<Mouse>`로 만들어 그 장치에만 `QueueStateEvent`(여러 프레임 반복).
   3. 설정 창은 **오브젝트째** 끈다(`SettingsMenu.gameObject.SetActive(false)`) — 컴포넌트만 끄면 `OnApplicationFocus`는 여전히 받아 창을 열고 `timeScale` 0으로 만든다.
   4. `EditorApplication.playModeStateChanged`의 `ExitingPlayMode`에서 가상 장치 제거·진짜 장치 `EnableDevice`. Play를 끈 뒤 장치가 켜졌는지·입력 설정이 돌아왔는지 확인한다 — Play를 끈 직후 명령에선 복원 전 값이 읽힐 수 있어 다음 명령에서 다시 본다. 이 처리기가 안 불려 진짜 장치가 꺼진 채 남은 적이 있다 — 한 번은 Play 중 재컴파일로 도메인이 다시 로드돼 처리기가 사라진 것이었다. 그래서 **Play를 끄는 명령 안에서 먼저** 이름이 `Test`로 시작하는 장치를 지우고 꺼진 장치를 `EnableDevice`로 복원한 뒤 `isPlaying = false`로 한다(처리기는 예비로 둔다). 그 전에 `EditorApplication.update` 콜백을 떼거나 끝난 뒤 입력을 넣지 않게 한다 — 지운 장치에 입력을 넣으면 예외가 난다.
+     - 결과 수집용으로 건 `Application.logMessageReceived` 구독도 결과를 받은 뒤 해제한다 — 명령 쪽 static에 걸린 채 남은 적이 있다.
+     - **Play를 연달아 돌릴 땐** 위 복원 확인을 다음 Play 진입과 한 명령에 묶지 않는다 — 복원을 확인한 뒤 따로 진입한다. 복원 전에 들어가면 남은 테스트 값이 "원래 값"으로 저장돼 Play가 끝나도 남는다(두 번 일어났다).
+     - 코드를 임시로 되돌려 Play로 확인할 땐 Play 종료를 확인한 뒤 원래 코드로 복원 편집한다(아래 'Play 중 편집 금지') — 결과를 보자마자 Play 중에 복원한 적이 있다.
 - **Play 중엔 `AssetDatabase.Refresh`·코드 편집을 하지 않는다.** Play를 끈 명령 바로 다음 명령에선 아직 `isPlaying`이 참일 수 있다 — 꺼진 것을 따로 확인한 뒤 Refresh한다. Play 중 재컴파일되면 런타임 필드가 비어 null 참조가 쏟아지고(ASC.Update 등) 게임 버그처럼 보인다.
 - 테스트 명령마다 위 4의 종료 정리를 넣는다. 빠뜨리면 가상 장치가 남아 다음 명령이 `TestKB1`처럼 이름이 바뀐 장치를 만들고, 이름으로 찾은 옛 장치(꺼짐)에 입력을 넣게 된다.
 - **화면 확인:** `Camera.main`을 RenderTexture로 Render → PNG를 scratchpad에 저장 → Read(UI Toolkit 오버레이는 안 찍힌다). UI까지 보려면 `ScreenCapture.CaptureScreenshot`(Game 뷰 크기 그대로). Scene 뷰는 `Unity_Camera_Capture`(카메라 ID 없이). 에디터 창(인스펙터 등)은 아래 '에디터 GUI 확인'.
