@@ -17,7 +17,7 @@ namespace Test.Editor
     // G: 라이브 재평가가 같은 aggregator의 다른 GE mod를 건드리지 않음 / H: 주기 실행마다 magnitude 재계산.
     // I: 어트리뷰트 값 변경 이벤트(구독·해제, Old/New, 값이 같아도 울림, 원인 GEModData 유무).
     // J: PreAttributeBaseChange에서 고친 Base 값이 Base·Current·Post·값 변경 이벤트에 그대로 쓰임.
-    // K: AttributeSet 훅(TestAtrributeSet) — Pre/PostGameplayEffectExecute(수치 변경·버림·meta Damage), Pre/PostAttributeChange(Current 클램프).
+    // K: AttributeSet 훅(TestAttributeSet) — Pre/PostGameplayEffectExecute(수치 변경·버림·meta Damage), Pre/PostAttributeChange(Current 클램프).
     // L: AttributeSet 상속 — 부모 필드(private 포함) 수집·순서, 부모 핸들로 파생 인스턴스 읽기/쓰기, 부모 공유 Set 등록 거부, 이름 가림.
     public static class AggregatorSelfCheck
     {
@@ -543,15 +543,15 @@ namespace Test.Editor
             UnityEngine.Object.DestroyImmediate(bonusGe);
         }
 
-        // ── K. AttributeSet 훅 (TestAtrributeSet) ──
+        // ── K. AttributeSet 훅 (TestAttributeSet) ──
         private static void RunAttributeSetHookChecks(AbilitySystemComponent asc, Action<string, bool> check)
         {
-            TestAtrributeSet attributeSet = new TestAtrributeSet();
+            TestAttributeSet attributeSet = new TestAttributeSet();
             attributeSet.Health = new AttributeData(100f, 100f);
             attributeSet.Damage = new AttributeData(0f, 0f);
             asc.AddSpawnedAttribute(attributeSet);
-            GameplayAttributeHandle health = TestAtrributeSet.HealthAttribute;
-            GameplayAttributeHandle damage = TestAtrributeSet.DamageAttribute;
+            GameplayAttributeHandle health = TestAttributeSet.HealthAttribute;
+            GameplayAttributeHandle damage = TestAttributeSet.DamageAttribute;
 
             List<OnAttributeChangeData> healthEvents = new List<OnAttributeChangeData>();
             void OnHealthChanged(OnAttributeChangeData data)
