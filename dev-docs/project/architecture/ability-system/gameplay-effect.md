@@ -132,7 +132,7 @@ flowchart TD
 | AggregateByTarget | 대상에 같은 GE가 있으면 합친다 |
 | AggregateBySource | 같은 시전자 ASC가 건 같은 GE만 합친다 |
 | `StackLimitCount` | 스택 수 상한. 0 이하면 상한 없음 |
-| `StackDurationRefreshPolicy` | 합칠 때 지속 시간을 처음부터 다시 셀지 |
+| `StackDurationRefreshPolicy` | 합칠 때 지속 시간을 — 처음부터 다시 센다(RefreshOnSuccessfulApplication) / 그대로 둔다(NeverRefresh) / 남은 시간에 새 적용의 지속 시간을 더해 지금부터 다시 센다(ExtendDuration) |
 | `StackPeriodResetPolicy` | 합칠 때 주기를 지금부터 다시 셀지(리셋하면 "적용 시 실행"도 다시) |
 | `StackExpirationPolicy` | 지속 시간이 끝났을 때 — 통째로 제거(ClearEntireStack) / 스택 하나 빼고 지속 시간 다시 시작, 마지막 스택이면 제거(RemoveSingleStackAndRefreshDuration) / 제거 없이 지속 시간 다시 시작(RefreshDuration) |
 | `OverflowEffects` · `DenyOverflowApplication` · `ClearStackOnOverflow` | 넘칠 때 대신 걸 GE, 그 적용을 거부할지, 거부하면서 스택을 통째로 지울지 |
@@ -142,12 +142,13 @@ flowchart TD
 - **스택 빼기:** 제거 API에 뺄 스택 수를 주면 스택만 빼고, 남는 스택이 없으면 GE를 제거한다. 스택 수가 바뀌면 GE 이벤트 `OnStackChanged`와 부여 태그 개수 변경 이벤트로 알린다.
 - **넘침(overflow):** 합칠 때 스택이 상한에 차 있거나 넘치면 `OverflowEffects`를 걸고, 거부 설정이면 적용을 거부한다(Clear면 기존 스택도 지운다). UE 5.8처럼 새로 만들 때도 스택 수 0에서 넘침 처리를 거쳐, `OverflowEffects`가 첫 적용에도 걸린다.
   - 적용 중에 `OverflowEffects`가 그 GE를 지우면 Invalid 핸들을 돌려주고 적용 알림을 보내지 않는다. UE는 이때도 유효 핸들과 적용 알림을 보낸다(효과는 어느 쪽도 남지 않음).
+- **지속 시간 연장(ExtendDuration):** Spec을 바꾸기 전에 남은 시간을 받아 두고, 새 적용의 지속 시간에 더한 값을 새 지속 시간으로 삼아 지금부터 센다. 거부된 적용은 늘리지 않는다. 만료 정책이 ClearEntireStack이 아니면 스택 하나가 만료될 때 늘어난 총 지속 시간으로 다시 시작한다 — UE처럼 막지 않고, GE 인스펙터가 경고만 띄운다.
 
 ## Context · Spec 부가 정보
 
 - **Context(`GameplayEffectContext`)** — Instigator(시전자 ASC)·EffectCauser·SourceObject, **피격 정보**(`AddHitResult`/`TryGetHitResult` — `RaycastHit` 하나). Execution이 맞은 위치·콜라이더를 읽을 수 있다.
 - **대상별 복제** — 한 Spec을 여러 대상에 걸 땐 대상마다 `Clone()` + 컨텍스트 `Duplicate()` + `SetContext`로 피격 정보를 따로 담는다(UE TargetData 적용과 같은 이유 — 안 하면 공유 컨텍스트에 마지막 대상 정보가 남는다).
-- **지속 시간** — Spec이 정의 값으로 시작하는 `Duration`을 들고, 적용 전에 `SetDuration`으로 바꿀 수 있다(예: 쿨다운을 공격속도로 나누기). 에셋 쪽 Duration Magnitude·지속 시간 캡처는 없다.
+- **지속 시간** — GE의 `DurationMagnitude`(Modifier Magnitude — 레벨·SetByCaller·캡처)를 Spec이 만들 때(Source 캡처 뒤)와 적용할 때(Target 캡처 뒤) 계산해 `Duration`에 든다. 호출측은 적용 전에 `SetDuration(값, 잠금)`으로 바꿀 수 있고, 잠가야 적용 때 재계산이 덮지 않는다(예: 쿨다운을 공격속도로 나누기). 적용할 때 `MaxDurationMagnitude`(같은 방식, 0 이하면 제한 없음)에서 자른다 — 새로 만들 때와 합칠 때 모두. SetByCaller 값이 없으면 둘 다 경고 없이 1이다(UE와 같음). 걸린 GE의 레벨을 바꿔도 지속 시간은 다시 계산하지 않는다 — UE도 만료 타이머는 그대로다.
 
 ## Execution — 복합 계산 훅
 
@@ -236,10 +237,11 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `UGameplayEffectExecutionCalculation` + `FGameplayEffectExecutionDefinition` | `GameplayEffectExecution` + `GameplayEffectExecutionDefinition` | SO가 임의 클래스를 못 담아 AQN으로 저장. `PassedInTags`·Conditional GE·Transient 집계기 없음 |
 | `UGameplayModMagnitudeCalculation` + `FCustomCalculationBasedFloat` | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedFloat` | Execution처럼 AQN으로 저장. 외부 의존 재계산·이름 키 SetByCaller 조회·Blueprint 전용 함수·네트워크 권한 없음 |
 | `UGameplayEffectComponent` | `GameplayEffectComponent` | 같은 훅 지점 |
-| 스택(`StackingType`·상한·갱신·만료 정책·overflow·`bFactorInStackCount`) | 같음 | 지속 시간 연장(`ExtendDuration`) 갱신 정책은 🔜. 같은 스택 수로 다시 걸려도(상한) 새 Spec magnitude로 modifier를 다시 건다(UE는 스택 수가 바뀔 때만 갱신). 적용 중 overflow가 그 GE를 지우면 Invalid |
+| 스택(`StackingType`·상한·갱신·만료 정책·overflow·`bFactorInStackCount`) | 같음 | 같은 스택 수로 다시 걸려도(상한) 새 Spec magnitude로 modifier를 다시 건다(UE는 스택 수가 바뀔 때만 갱신). 적용 중 overflow가 그 GE를 지우면 Invalid |
 | `FGameplayEffectQuery` | `GameplayEffectQuery` | 블루프린트 델리게이트·서버 권한 검사 없음 |
 | `FGameplayEffectContext::AddHitResult` · `Duplicate` | 같음(`RaycastHit` 하나) | Origin·공유 포인터 없음 |
-| `FGameplayEffectSpec::SetDuration` | `SetDuration` | 잠금·지속 시간 캡처 없음 |
+| `UGameplayEffect::DurationMagnitude` · `FGameplayEffectSpec::SetDuration` | `DurationMagnitude` · `SetDuration(값, 잠금)` | 지속 시간 어트리뷰트(Outgoing/Incoming Duration) 없음. 적용 때 확정한 값은 잠긴 Spec에도 넣는다(만료를 Spec 값으로 판정해서 — UE는 타이머에만 씀) |
+| `UGameplayEffect::MaxDurationMagnitude` | `MaxDurationMagnitude` | 같음 — Modifier Magnitude, 적용 Spec으로 계산 |
 | `FGameplayEffectSpecHandle` | (생략) | Spec이 이미 class |
 | Gameplay Cue | (없음) | 🔜 |
 
@@ -249,9 +251,9 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 
 | 항목 | 내용 |
 |---|---|
-| 스택 지속 시간 연장 | 합칠 때 남은 시간에 지속 시간을 더하는 갱신 정책(UE `ExtendDuration`) |
 | GE 에셋·시전자로 제거 | 그 GE 에셋으로 걸린 활성 GE를 (시전자를 주면 그 시전자 것만) 지우거나 스택을 빼는 ASC API(UE `RemoveActiveGameplayEffectBySourceEffect`) |
 | Gameplay Cue | GE 적용/해제 시 연출 트리거 |
 | Execution 부가 | Transient 집계기 · `PassedInTags` · Conditional GE |
 | 부가 Component | Chance to Apply · Additional Effects |
 | 데이터 검증 | 잘못된 GE 조합을 에디터에서 알리는 체계(UE `IsDataValid`) |
+| 지속 시간 어트리뷰트 | 시전자·대상 어트리뷰트로 지속 시간을 늘리고 줄이는 것(UE Outgoing/Incoming Duration · `CalculateModifiedDuration`) |
