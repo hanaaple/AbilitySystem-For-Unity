@@ -1,7 +1,9 @@
 using Core.AbilitySystem.Effect;
+using Core.Common;
 
 namespace Game.Character
 {
+    [SubclassMenu("Character")]
     public sealed class AttackPerLevelCalculation : GameplayModMagnitudeCalculation
     {
         private static readonly GameplayEffectAttributeCaptureDefinition AttackDef = new(CharacterAttributeSet.AttackAttribute, AttributeCaptureSource.Source, true);

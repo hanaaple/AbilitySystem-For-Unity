@@ -1,6 +1,7 @@
 using System;
 using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using Game.Character;
 using UnityEngine;
 
@@ -8,6 +9,7 @@ namespace Game.Abilities
 {
     /// <summary>소유자의 jumpHeight만큼 점프하고 착지할 때까지 활성으로 남는다. 그동안 Activation Owned Tags(점프 중 태그)가 붙어 있다.</summary>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class JumpAbility : CharacterGameplayAbility
     {
         /// <remarks>UE: UGameplayAbility_CharacterJump::CanActivateAbility</remarks>

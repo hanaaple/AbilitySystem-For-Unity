@@ -1,6 +1,7 @@
 using System;
 using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using UnityEngine;
 
 namespace Test
@@ -10,6 +11,7 @@ namespace Test
     /// 발동하면 즉발형으로 커밋 → <c>_testEffect</c>를 Owner에 적용 → 종료한다. 커밋에 실패하면 효과 없이 취소로 끝낸다.
     /// </summary>
     [Serializable]
+    [SubclassMenu("Test")]
     public sealed class TestGameplayAbility : GameplayAbility
     {
         [SerializeField] private float _testValue;

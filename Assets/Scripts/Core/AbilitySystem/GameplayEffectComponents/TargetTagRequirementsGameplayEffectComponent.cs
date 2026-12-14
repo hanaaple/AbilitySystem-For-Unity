@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Core.AbilitySystem.Effect;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.GameplayEffectComponents
@@ -9,6 +10,7 @@ namespace Core.AbilitySystem.GameplayEffectComponents
     /// <summary>GE를 받는 대상의 소유 태그로 GE의 적용·유지·제거를 정한다.</summary>
     /// <remarks>UE: UTargetTagRequirementsGameplayEffectComponent</remarks>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class TargetTagRequirementsGameplayEffectComponent : GameplayEffectComponent
     {
         [Tooltip("적용하는 순간에만 본다. 못 맞추면 적용하지 않는다.")]

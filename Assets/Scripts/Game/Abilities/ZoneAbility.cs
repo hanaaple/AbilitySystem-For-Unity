@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Core.AbilitySystem;
 using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -15,6 +16,7 @@ namespace Game.Abilities
     /// 들어오고 나가는 시점은 구간(<see cref="AbilityZone"/>)이 발동·취소로 알린다 — 무엇을 걸지는 이 어빌리티 에셋이 정한다.
     /// </remarks>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class ZoneAbility : CharacterGameplayAbility
     {
         [Tooltip("안에 있는 동안 걸어 두는 GE(Infinite). 끝날 때 지운다.")]

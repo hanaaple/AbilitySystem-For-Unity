@@ -1,5 +1,6 @@
 using System;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.GameplayEffectComponents
@@ -7,6 +8,7 @@ namespace Core.AbilitySystem.GameplayEffectComponents
     /// <summary>GE 에셋 자체가 가지는 태그(Asset Tags). 대상에게 부여되지 않는다.</summary>
     /// <remarks>UE: UAssetTagsGameplayEffectComponent</remarks>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class AssetTagsGameplayEffectComponent : GameplayEffectComponent
     {
         [Tooltip("이 GE가 가지는 태그. 대상에게 주지 않는다.")]
