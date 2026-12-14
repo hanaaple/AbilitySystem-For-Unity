@@ -80,6 +80,12 @@
 값을 지켜야 하면 `[FormerlySerializedAs("이전이름")]`을 붙이고, 지켜야 할 값이 없으면(초기 개발) 유실을
 **명시적으로 인지**하고 넘어간다.
 
+### ❌ 자식을 재거나 그린 뒤에 `label`을 읽기
+`OnGUI`·`GetPropertyHeight`가 받는 `label`(GUIContent)은 Unity가 돌려쓰는 객체다. 자식에 `GetPropertyHeight`·`PropertyField`를
+부르면 그 안에서 같은 객체가 자식 이름으로 바뀐다. `label.text`는 **`OnGUI` 첫 줄에서 문자열로 받아 두고**, 자식 호출 뒤에는 읽지 않는다.
+(magnitude 드로어 제목을 필드 라벨로 바꿀 때 높이 계산 뒤에 읽어, 펼친 Modifier 상자 제목이 마지막 자식 이름 "Set By Caller Magnitude"로
+나왔다 — 접힌 상태에선 자식을 재지 않아 안 보임.)
+
 ---
 
 ## 3. DO — 기본기
