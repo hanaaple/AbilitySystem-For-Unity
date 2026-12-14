@@ -26,6 +26,7 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
 - **컴파일 최신 확인:** 연달아 편집하면 Unity가 중간에 컴파일해 Play가 옛 코드로 돈다. Play 전에 `Library/ScriptAssemblies/Assembly-CSharp.dll` 시각이 마지막 편집보다 뒤인지 본다.
 - **프레임 진행:** `EditorApplication.update` 콜백에서 `Time.frameCount`가 바뀔 때만 한 단계 진행, 결과는 `Debug.Log`. 한 명령 안 for 루프로 이동을 돌리면 `CharacterController.velocity`가 실제 deltaTime 기준이라 값이 폭주한다.
 - **포커스:** 에디터가 포커스를 잃으면 Play 시간이 거의 안 흐른다 → `Application.runInBackground = true`.
+- **긴 Play 실행 대기:** 결과를 기다리는 동안 `EditorApplication.isPaused`를 다시 확인한다 — 실행 도중 Play가 저절로 일시정지돼 결과가 오지 않는 채로 기다린 적이 있다(원인 미확인). 멈춰 있으면 콘솔의 Error Pause로 에러에서 멈춘 것인지 먼저 보고 재개한다.
 - **격리 — 테스트는 유저의 입력·포커스와 무관하게 돈다**. Play에 **들어간 뒤** 한 명령에서(시작 직후 유저 입력이 새지 않게 `isPaused = true`로 Play에 들어가 격리한 뒤 풀어 준다 — 격리 전 몇 프레임에 진짜 마우스 입력으로 플레이어가 쏴 `Dummy_B`가 맞은 적이 있다):
   1. `InputSystem.settings.backgroundBehavior = IgnoreFocus`, `editorInputBehaviorInPlayMode = AllDeviceInputAlwaysGoesToGameView`. Play 안에서 바꾸면 Play가 끝날 때 패키지가 원래 값으로 되돌린다(`InputSystem.cs` `OnPlayModeChange` — 에디트 모드를 떠날 때 저장, 돌아올 때 복원). **Play 전에 바꾸면 그 값이 "원래 값"으로 저장돼 남는다.**
   2. 진짜 `Keyboard`·`Mouse`를 `InputSystem.DisableDevice`, 테스트용 가상 장치를 `InputSystem.AddDevice<Keyboard>/<Mouse>`로 만들어 그 장치에만 `QueueStateEvent`(여러 프레임 반복).
