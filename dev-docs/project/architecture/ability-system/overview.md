@@ -118,7 +118,7 @@ _asc.RemoveActiveGameplayEffect(handle);
 | `UGameplayAbility` | `GameplayAbilityAsset` + `GameplayAbility` | ✅ | 생명주기·코스트/쿨다운·태그·입력 → [gameplay-ability](gameplay-ability.md) |
 | `FSetByCallerFloat` | `SetByCallerFloat` + Spec `SetSetByCallerMagnitude` | ✅ | 태그 키만(`DataName` 없음) |
 | `UGameplayModMagnitudeCalculation` (Custom Calculation) | `GameplayModMagnitudeCalculation` + `CustomCalculationBasedFloat` | ✅ | 캡처 기반 계산(외부 의존 재계산 없음) → [gameplay-effect](gameplay-effect.md) |
-| `ScalableFloat`(Curve) | (자리만) | 🔜 | Magnitude 확장 |
+| `FScalableFloat` · `UCurveTable` | `ScalableFloat` · `CurveTable` (+ 커브 편집 창) | ✅ | Value × 커브(레벨) |
 | `UAbilityTask` · GameplayEvent · AbilityTriggers | (없음) | 🔜 | |
 | `GameplayCue` | (없음) | 🔜 | 연출 |
 | Prediction / Replication (네트워크) | (미채택) | ❌ | 네트워크 레이어가 없어 레플리케이션 설계 자체가 성립하지 않음 (로컬 전용) |

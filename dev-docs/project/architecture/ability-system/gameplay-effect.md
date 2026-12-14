@@ -32,7 +32,7 @@ GE Modifier와 Execution의 Calculation Modifier가 같은 구조체를 쓴다.
 
 | 계산 방식 | 내용 | 상태 |
 |---|---|---|
-| `ScalableFloat` | 고정 float | ✅ (레벨 커브 🔜) |
+| `ScalableFloat` | `Value` × 커브 테이블 행(`CurveTable`)을 GE 레벨로 평가한 값, 행이 없으면 `Value` (UE: `FScalableFloat`) | ✅ |
 | `AttributeBased` | `(capturedValue + PreMultiplyAdditive) * Coefficient + PostMultiplyAdditive` — 값을 어디서·어떻게 가져오는지는 → [capture](capture.md) | ✅ |
 | `SetByCaller` | Spec에 태그 키로 넣은 값 (UE: `FSetByCallerFloat`). 키는 `DataTag`만 — UE의 `DataName`(이름 키)은 없다. 넣지 않은 태그는 에러 로그 + 0 | ✅ |
 | `CustomCalculationClass` | 계산 클래스가 낸 값에 `(calculatedValue + PreMultiplyAdditive) * Coefficient + PostMultiplyAdditive`, `FinalLookupCurve`가 있으면 그 결과를 커브에 넣은 값 (UE: `FCustomCalculationBasedFloat`) — 아래 '계산 클래스' | ✅ |
@@ -252,7 +252,6 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | 스택 지속 시간 연장 | 합칠 때 남은 시간에 지속 시간을 더하는 갱신 정책(UE `ExtendDuration`) |
 | GE 에셋·시전자로 제거 | 그 GE 에셋으로 걸린 활성 GE를 (시전자를 주면 그 시전자 것만) 지우거나 스택을 빼는 ASC API(UE `RemoveActiveGameplayEffectBySourceEffect`) |
 | Gameplay Cue | GE 적용/해제 시 연출 트리거 |
-| ScalableFloat 커브 | Magnitude를 Level 커브로 (현재 고정 float) |
 | Execution 부가 | Transient 집계기 · `PassedInTags` · Conditional GE |
 | 부가 Component | Chance to Apply · Additional Effects |
 | 데이터 검증 | 잘못된 GE 조합을 에디터에서 알리는 체계(UE `IsDataValid`) |
