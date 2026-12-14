@@ -117,7 +117,7 @@ flowchart TD
 ## 수명 (Tick)
 
 - 적용 시각(`StartWorldTime`)을 기록해, 프레임 도중에 걸린 GE도 적용 뒤 흐른 시간만 센다 — 그 프레임 시간까지 깎이지 않는다.
-- 주기형은 다음 실행 시각(`NextPeriodWorldTime`)을, Duration은 끝 시각(`StartWorldTime + Duration`)을 정해 두고, Tick 때 **지금 시각이 그 시각을 넘으면** 실행·만료한다(UE: `FTimerManager`). 경계 시각에 딱 도달만 해서는 처리하지 않는다. 프레임이 길면 밀린 주기를 몰아 실행하고, 만료는 Tick 때 [스택 만료 정책](#스택)대로 처리한다. Infinite는 수동 해제까지.
+- 주기형은 다음 실행 시각(`NextPeriodWorldTime`)을, Duration은 끝 시각(`StartWorldTime + Duration`)을 정해 두고, Tick 때 주기는 **지금 시각이 그 시각을 넘으면** 실행하고(UE: `FTimerManager`), 만료는 그 시각을 넘었거나 1e-4 안이면 처리한다(UE: `CheckDuration`의 `IsNearlyZero`). 프레임이 길면 밀린 주기를 몰아 실행하고, 만료는 [스택 만료 정책](#스택)대로 처리한다. 만료로 GE가 사라질 때(통째로 제거, 마지막 스택) 다음 주기가 만료 시각과 겹치면 지우기 전에 한 번 실행한다(UE: `CheckForFinalPeriodicExec`, 꺼진 GE는 제외). Infinite는 수동 해제까지.
 - 남은 시간은 `끝 시각 − 지금`.
 - **누가 Tick하나:** `AbilitySystemTicker`가 PlayerLoop의 Update 단계 끝(모든 스크립트 `Update`·코루틴 뒤, `LateUpdate` 앞)에서 살아 있는 ASC를 등록 순서대로 Tick한다. ASC가 꺼져 있거나 GameObject가 비활성이어도 GE의 시간·주기 실행·만료는 흐른다. UE도 GE 타이머를 월드 TimerManager로 돌려 Actor·컴포넌트 Tick과 무관하고, TimerManager는 액터 Tick 그룹 뒤에 돈다.
   - 그래서 스크립트 `Update`에서 읽는 GE 상태는 지난 프레임 Tick 결과이고, `LateUpdate`에서 읽으면 이번 프레임 결과다. 적용·제거 API는 부르는 즉시 반영된다.

@@ -13,6 +13,9 @@ namespace Core.AbilitySystem.Effect
     /// </summary>
     public class ActiveGameplayEffectsContainer
     {
+        // 만료 시각과 이만큼 안이면 같은 시각으로 본다 — 만료 판정과 만료 때 마지막 주기 실행 판정에 쓴다(UE: KINDA_SMALL_NUMBER).
+        private const double ExpirationTolerance = 1e-4;
+
         // 활성 이펙트 핸들 발급기. ASC 간 전역 유일성을 위해 static.
         private static int HandleIdCounter;
 
@@ -480,7 +483,8 @@ namespace Core.AbilitySystem.Effect
                     }
                 }
 
-                if (def.Type == GameplayEffectType.Duration && worldTime > active.GetEndTime())
+                // 만료 시각을 지났거나 그 시각과 거의 같으면 만료(UE: CheckDuration의 IsNearlyZero).
+                if (def.Type == GameplayEffectType.Duration && active.GetEndTime() - worldTime <= ExpirationTolerance)
                 {
                     if (def.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.RefreshDuration)
                     {
@@ -495,13 +499,16 @@ namespace Core.AbilitySystem.Effect
 
             foreach (ActiveGameplayEffectHandle expired in _expiredEffects)
             {
-                ExpireActiveGameplayEffect(expired);
+                ExpireActiveGameplayEffect(expired, worldTime);
             }
         }
 
-        /// <summary>지속 시간이 끝난 GE를 만료 정책대로 처리한다 — 스택 하나만 빼고 지속 시간을 다시 시작하거나(마지막 스택이면 제거), 통째로 제거한다.</summary>
-        /// <remarks>UE: FActiveGameplayEffectsContainer::CheckDuration의 만료 분기</remarks>
-        private void ExpireActiveGameplayEffect(ActiveGameplayEffectHandle handle)
+        /// <summary>
+        /// 지속 시간이 끝난 GE를 만료 정책대로 처리한다 — 스택 하나만 빼고 지속 시간을 다시 시작하거나(마지막 스택이면 제거), 통째로 제거한다.
+        /// 이 GE가 사라지는 경우(통째로 제거, 마지막 스택)에 다음 주기 실행이 만료 시각과 겹치면 지우기 전에 한 번 실행한다.
+        /// </summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::CheckDuration의 만료 분기·CheckForFinalPeriodicExec</remarks>
+        private void ExpireActiveGameplayEffect(ActiveGameplayEffectHandle handle, double worldTime)
         {
             ActiveGameplayEffect active = GetActiveGameplayEffect(handle);
             if (active == null)
@@ -510,6 +517,18 @@ namespace Core.AbilitySystem.Effect
             }
 
             GameplayEffectAsset def = active.Spec.Definition;
+            bool removesEffect = def.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.ClearEntireStack || active.Spec.StackCount == 1;
+            if (removesEffect && active.Spec.Period > 0f && active.NextPeriodWorldTime - worldTime <= ExpirationTolerance)
+            {
+                InternalExecutePeriodicGameplayEffect(active);
+
+                // 마지막 실행이 이 GE를 지웠을 수 있다(대상이 죽어 정리되는 등).
+                if (!_activeGameplayEffects.ContainsKey(handle))
+                {
+                    return;
+                }
+            }
+
             if (def.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration)
             {
                 RemoveActiveGameplayEffect(handle, 1);
