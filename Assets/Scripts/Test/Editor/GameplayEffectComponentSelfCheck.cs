@@ -88,6 +88,7 @@ namespace Test.Editor
                 RunStackCountEdgeChecks(asc, grantedTag, Check);
                 RunFactorInStackCountChecks(asc, grantedTag, Check);
                 RunStackInhibitChecks(asc, grantedTag, Check);
+                RunFinalPeriodicExecutionChecks(asc, Check);
             }
             catch (Exception e)
             {
@@ -826,6 +827,95 @@ namespace Test.Editor
             UnityEngine.Object.DestroyImmediate(neverReset);
             UnityEngine.Object.DestroyImmediate(resetNoExec);
             UnityEngine.Object.DestroyImmediate(limitedReset);
+        }
+
+        // ── SF. 만료와 주기 실행이 같은 시각에 겹칠 때(UE CheckForFinalPeriodicExec — GameplayEffect.cpp:5405-5456) ──
+        // 지속 3초·주기 1초·적용 시 실행 끔·스택마다 +10이라 3초에 만료와 세 번째 주기 실행이 겹친다.
+        private static void RunFinalPeriodicExecutionChecks(AbilitySystemComponent asc, Action<string, bool> check)
+        {
+            ActiveGameplayEffectsContainer container = GetContainer(asc);
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            var created = new List<GameplayEffectAsset>();
+
+            GameplayEffectAsset MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy expirationPolicy)
+            {
+                GameplayEffectAsset ge = MakePeriodicEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, 10f));
+                SetPrivateField(ge, "_duration", 3f);
+                SetPrivateField(ge, "_executePeriodicEffectOnApplication", false);
+                SetPrivateField(ge, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
+                SetPrivateField(ge, "_stackExpirationPolicy", expirationPolicy);
+                created.Add(ge);
+                return ge;
+            }
+
+            ActiveGameplayEffectHandle ApplyStacks(GameplayEffectAsset ge, int stacks)
+            {
+                SetBase(asc, health, 100f);
+                ActiveGameplayEffectHandle handle = asc.ApplyGameplayEffectToSelf(ge);
+                for (int i = 1; i < stacks; i++)
+                {
+                    asc.ApplyGameplayEffectToSelf(ge);
+                }
+
+                return handle;
+            }
+
+            try
+            {
+                ActiveGameplayEffectHandle clear = ApplyStacks(MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy.ClearEntireStack), 2);
+                AdvanceTime(container, 2.5f);
+                bool clearBefore = Approx(asc.GetAttributeBaseValue(health), 140f);
+                AdvanceTime(container, 0.51f);
+                check($"SF-1 ClearEntireStack 스택 2: 만료 시각에 겹친 주기를 마지막으로 실행하고 제거(UE :5414·:5436) — 2.5초 Base 140, 3.01초 Base 160·GE 없음 (관측 {asc.GetAttributeBaseValue(health)})", clearBefore && Approx(asc.GetAttributeBaseValue(health), 160f) && asc.GetActiveGameplayEffect(clear) == null);
+
+                ActiveGameplayEffectHandle singleOne = ApplyStacks(MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration), 1);
+                AdvanceTime(container, 3.01f);
+                check($"SF-2 RemoveSingle 스택 1: 마지막 스택이면 마지막 주기 실행 후 제거(UE :5419 스택 1일 때만) — Base 130·GE 없음 (관측 {asc.GetAttributeBaseValue(health)})", Approx(asc.GetAttributeBaseValue(health), 130f) && asc.GetActiveGameplayEffect(singleOne) == null);
+
+                ActiveGameplayEffectHandle singleTwo = ApplyStacks(MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration), 2);
+                AdvanceTime(container, 3.01f);
+                float singleTwoBase = asc.GetAttributeBaseValue(health);
+                bool singleTwoKept = asc.GetActiveGameplayEffect(singleTwo) != null && asc.GetCurrentStackCount(singleTwo) == 1;
+                AdvanceTime(container, 1f);
+                // 3초 실행이 스택 빼기 전(×2, Base 160)인지 뒤(×1, Base 150)인지는 UE에서 두 타이머 순서가 정해지지 않아 관측만 남긴다.
+                Debug.Log($"[GEComponent 관측] SF-3 RemoveSingle 스택 2의 3초 실행: Base {singleTwoBase} (160 = 스택 빼기 전 ×2, 150 = 뺀 뒤 ×1)");
+                check($"SF-3 RemoveSingle 스택 2: 스택 1로 남고 주기 시계는 그대로 — 4.01초에 스택 1로 실행(+10) (관측 3.01초 {singleTwoBase} → 4.01초 {asc.GetAttributeBaseValue(health)})", singleTwoKept && Approx(asc.GetAttributeBaseValue(health), singleTwoBase + 10f));
+                asc.RemoveActiveGameplayEffect(singleTwo);
+
+                ActiveGameplayEffectHandle refresh = ApplyStacks(MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy.RefreshDuration), 2);
+                AdvanceTime(container, 3.01f);
+                check($"SF-4 RefreshDuration 스택 2: 지우지 않으니 3초 주기는 평소대로 ×2 실행, 스택 2로 남음 — Base 160 (관측 {asc.GetAttributeBaseValue(health)})", Approx(asc.GetAttributeBaseValue(health), 160f) && asc.GetActiveGameplayEffect(refresh) != null && asc.GetCurrentStackCount(refresh) == 2);
+                asc.RemoveActiveGameplayEffect(refresh);
+
+                ActiveGameplayEffectHandle inhibited = ApplyStacks(MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy.ClearEntireStack), 1);
+                AdvanceTime(container, 2.5f);
+                asc.SetActiveGameplayEffectInhibit(inhibited, true);
+                AdvanceTime(container, 0.51f);
+                check($"SF-5 꺼진(inhibit) GE는 만료 시각에 겹친 주기를 실행하지 않고 제거(UE :5440 !bIsInhibited) — Base 120·GE 없음 (관측 {asc.GetAttributeBaseValue(health)})", Approx(asc.GetAttributeBaseValue(health), 120f) && asc.GetActiveGameplayEffect(inhibited) == null);
+
+                ActiveGameplayEffectHandle exact = ApplyStacks(MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy.ClearEntireStack), 1);
+                AdvanceTime(container, 2.5f);
+                ActiveGameplayEffect exactActive = asc.GetActiveGameplayEffect(exact);
+                SetTime(container, exactActive.GetEndTime());
+                check($"SF-6 시각이 만료 시각과 정확히 같으면 만료·마지막 주기 실행(UE :5407 IsNearlyZero) — Base 130·GE 없음 (관측 Base {asc.GetAttributeBaseValue(health)}, GE {(asc.GetActiveGameplayEffect(exact) != null ? "남음" : "없음")})", Approx(asc.GetAttributeBaseValue(health), 130f) && asc.GetActiveGameplayEffect(exact) == null);
+                asc.RemoveActiveGameplayEffect(exact);
+
+                ActiveGameplayEffectHandle lag = ApplyStacks(MakeTimedPeriodic(GameplayEffectStackingExpirationPolicy.ClearEntireStack), 1);
+                AdvanceTime(container, 2.5f);
+                AdvanceTime(container, 2f);
+                // 한 프레임에 만료(3초)와 주기 두 번(3·4초)을 넘김 — UE는 주기 타이머가 먼저 돌면 밀린 2번 실행(TimerManager.cpp:1235, Base 140), 만료가 먼저면 마지막 1번(Base 130). 순서가 정해지지 않아 관측만 남긴다.
+                Debug.Log($"[GEComponent 관측] SF-7 한 프레임에 만료와 주기 2번을 넘김(2.5 → 4.5초): Base {asc.GetAttributeBaseValue(health)} (140 = 만료 뒤 4초 주기까지 실행, 130 = 3초까지만)");
+                check("SF-7 한 프레임에 만료를 넘겨도 GE는 제거", asc.GetActiveGameplayEffect(lag) == null);
+            }
+            finally
+            {
+                foreach (GameplayEffectAsset ge in created)
+                {
+                    UnityEngine.Object.DestroyImmediate(ge);
+                }
+
+                SetBase(asc, health, 100f);
+            }
         }
 
         // ── O 추가. 상한·Deny·Clear 조합, overflow 중 재진입 ──
@@ -2072,6 +2162,14 @@ namespace Test.Editor
         private static void AdvanceTime(ActiveGameplayEffectsContainer container, float seconds)
         {
             double worldTime = container.GetWorldTime() + seconds;
+            Func<double> worldTimeSource = () => worldTime;
+            typeof(ActiveGameplayEffectsContainer).GetMethod("SetWorldTimeSource", NonPublicInstance).Invoke(container, new object[] { worldTimeSource });
+            container.Tick();
+        }
+
+        // 시계를 정해진 시각으로 맞추고 Tick — 시각을 더해 가면 생기는 부동소수 오차 없이 경계 시각에 정확히 놓을 때 쓴다.
+        private static void SetTime(ActiveGameplayEffectsContainer container, double worldTime)
+        {
             Func<double> worldTimeSource = () => worldTime;
             typeof(ActiveGameplayEffectsContainer).GetMethod("SetWorldTimeSource", NonPublicInstance).Invoke(container, new object[] { worldTimeSource });
             container.Tick();
