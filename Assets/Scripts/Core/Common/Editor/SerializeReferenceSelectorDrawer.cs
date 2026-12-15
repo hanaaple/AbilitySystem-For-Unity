@@ -43,8 +43,8 @@ namespace Core.Common.Editor
         }
 
         /// <summary>
-        /// [SerializeReference] 필드용 선택기 — 지금 인스턴스의 타입을 스크립트 필드로 보이고, 오른쪽 풀다운으로 다른 구체 서브클래스를 고르면 새 인스턴스로 바꾼다(값은 새로 시작).
-        /// 후보는 <paramref name="filter"/>로 거른다(null이면 구체 하위 클래스만) — 같은 목록의 다른 요소가 이미 쓰는 타입 같은 상황별 제외는 호출측이 ExcludedTypes에 채워 넘긴다. None은 없다 — 지우기는 목록의 − 로 한다.
+        /// [SerializeReference] 필드용 선택기 — 지금 인스턴스의 타입을 스크립트 필드로 보이고, 오른쪽 풀다운으로 다른 구체 서브클래스를 고르면 새 인스턴스로 바꾼다(값은 새로 시작). None을 고르면 인스턴스를 비운다(null).
+        /// 후보는 <paramref name="filter"/>로 거른다(null이면 구체 하위 클래스만) — 같은 목록의 다른 요소가 이미 쓰는 타입 같은 상황별 제외는 호출측이 ExcludedTypes에 채워 넘긴다.
         /// 인스턴스를 만들어야 하므로 filter의 AllowAbstract는 무시한다.
         /// </summary>
         public static void DrawSelector(Rect position, SerializedProperty property, Type baseType, SubclassFilterAttribute filter, GUIContent label)
@@ -63,7 +63,7 @@ namespace Core.Common.Editor
                 string path = property.propertyPath;
                 IReadOnlyList<Type> types = EditorTypeUtility.GetFilteredSubclasses(baseType, ToInstantiableFilter(filter));
 
-                var dropdown = new SubclassAdvancedDropdown(ObjectNames.NicifyVariableName(baseType.Name), types, includeNone: false, type => ReplaceManagedReference(so, path, type), onNewScript: null, emptyMessage: "선택 가능한 타입 없음", new AdvancedDropdownState());
+                var dropdown = new SubclassAdvancedDropdown(ObjectNames.NicifyVariableName(baseType.Name), types, includeNone: true, type => ReplaceManagedReference(so, path, type), onNewScript: null, emptyMessage: null, new AdvancedDropdownState());
                 dropdown.Show(popupRect);
             }
         }
@@ -104,12 +104,12 @@ namespace Core.Common.Editor
         {
             so.Update();
             SerializedProperty property = so.FindProperty(path);
-            if (property == null || type == null || property.managedReferenceValue?.GetType() == type)
+            if (property == null || property.managedReferenceValue?.GetType() == type)
             {
                 return;
             }
 
-            property.managedReferenceValue = Activator.CreateInstance(type);
+            property.managedReferenceValue = type != null ? Activator.CreateInstance(type) : null;
             so.ApplyModifiedProperties();
         }
     }
