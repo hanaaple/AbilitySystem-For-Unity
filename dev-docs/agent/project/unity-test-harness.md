@@ -39,7 +39,7 @@ Unity 없이 컴파일만 보는 방법은 → [dev-tools.md](../../dev/dev-tool
 - 테스트 명령마다 위 4의 종료 정리를 넣는다. 빠뜨리면 가상 장치가 남아 다음 명령이 `TestKB1`처럼 이름이 바뀐 장치를 만들고, 이름으로 찾은 옛 장치(꺼짐)에 입력을 넣게 된다.
 - **화면 확인:** `Camera.main`을 RenderTexture로 Render → PNG를 scratchpad에 저장 → Read(UI Toolkit 오버레이는 안 찍힌다). UI까지 보려면 `ScreenCapture.CaptureScreenshot`(Game 뷰 크기 그대로). Scene 뷰는 `Unity_Camera_Capture`(카메라 ID 없이). 에디터 창(인스펙터 등)은 아래 '에디터 GUI 확인'.
 - **구간(트리거) 테스트에서 순간이동하지 않는다** — `CharacterController`를 껐다 켜 옮기면 `OnTriggerExit`이 오지 않아 구간이 캐릭터를 안에 있는 것으로 남긴다. 들어가는 건 순간이동해도 되지만 나가는 건 입력으로 걸어 나간다.
-- **결과 수집:** 콘솔이 다른 로그로 덮이면 `%LOCALAPPDATA%/Unity/Editor/Editor.log`를 grep한다.
+- **결과 수집:** 콘솔(`Unity_GetConsoleLogs`)을 먼저 본다. `%LOCALAPPDATA%/Unity/Editor/Editor.log` grep은 콘솔이 다른 로그로 덮였을 때만 — Play 동안 Editor.log 크기가 그대로여서 결과 줄을 못 찾은 적이 있다(원인 미확인).
 
 ---
 
