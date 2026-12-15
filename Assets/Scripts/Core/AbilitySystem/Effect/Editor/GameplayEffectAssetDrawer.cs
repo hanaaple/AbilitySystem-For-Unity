@@ -34,7 +34,7 @@ namespace Core.AbilitySystem.Effect.Editor
 
         private const string ComponentClassSuffix = "GameplayEffectComponent";
 
-        // GameplayModifier 필드. 대상 어트리뷰트(GameplayAttribute)의 Set/Attribute 팝업은 그 전용 드로어가 그리고, 여기선 요약을 위해 중첩 경로로 읽는다.
+        // GameplayModifier 필드. 대상 어트리뷰트(GameplayAttribute)의 선택 UI는 그 전용 드로어가 그리고, 여기선 요약을 위해 중첩 경로로 읽는다.
         private const string AttributePropertyName = "_attribute";
         private const string AttributeSetTypeNamePropertyName = "_attribute._attributeSetTypeName";
         private const string FieldNamePropertyName = "_attribute._fieldName";
@@ -369,13 +369,13 @@ namespace Core.AbilitySystem.Effect.Editor
                 return y + ElementVerticalPadding - rect.y;
             }
 
-            // 대상: Attribute Set + Attribute — GameplayAttribute 전용 드로어가 2행으로 그린다.
+            // 대상: GameplayAttribute 전용 드로어가 선택 버튼 한 줄로 그린다.
             y += LineGap;
             SerializedProperty attribute = modifier.FindPropertyRelative(AttributePropertyName);
             float attributeH = EditorGUI.GetPropertyHeight(attribute, true);
             if (draw)
             {
-                WithLabelWidth(LabelWidth, () => EditorGUI.PropertyField(new Rect(rect.x, y, rect.width, attributeH), attribute, GUIContent.none, true));
+                WithLabelWidth(LabelWidth, () => EditorGUI.PropertyField(new Rect(rect.x, y, rect.width, attributeH), attribute, true));
             }
 
             y += attributeH;
