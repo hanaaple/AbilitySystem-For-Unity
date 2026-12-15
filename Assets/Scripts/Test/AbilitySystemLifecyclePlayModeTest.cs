@@ -21,6 +21,7 @@ namespace Test
     /// X: ASC 간 연결 — 라이브 캡처로 이어진 상대 ASC가 파괴돼도 남은 쪽이 에러 없이 돈다.
     /// LS: 스택 중 복제·파괴·비활성 — 대상·시전자 GameObject 복제와 파괴, ASC 컴포넌트만 파괴, 라이브 캡처 시전자 교체, 꺼져 있어도 GE가 도는지(UE TimerManager대로)와 Tick 자리.
     /// TK: 중앙 Tick(D40) — 등록·해제 짝, 콜백 예외 격리, 씬 언로드·DontDestroyOnLoad, timeScale 일시정지, 이전 Play의 등록이 남지 않음.
+    /// EP: 스택 지속 시간 연장·최대 지속 시간 — 실제 시간이 흐르고 중앙 Tick이 늘어난(잘린) 끝 시각에 만료시키는지.
     /// 정의는 리플렉션으로 메모리에 만든다(에셋 파일 없음). Play 중인 씬에 이 컴포넌트만 붙이면 → <c>[LifecyclePlayMode Self-Check] passed N / failed N</c>.
     /// </summary>
     public sealed class AbilitySystemLifecyclePlayModeTest : MonoBehaviour
@@ -31,6 +32,10 @@ namespace Test
         private const float Eps = 0.001f;
         private const string IntendedExceptionMessage = "TK-1 의도한 콜백 예외";
         private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        private const float ExtendBaseDuration = 0.6f;
+        private const float ExtendReapplyDelay = 0.3f;
+        private const float ExtendMaxDuration = 0.7f;
+        private const float ExtendSpeedPerStack = 10f;
 
         private readonly List<ScriptableObject> _created = new();
         private int _passed;
@@ -69,6 +74,9 @@ namespace Test
             yield return RegistrationFollowsScenes();
             yield return PausesWithTimeScale();
             yield return TickIsolatesCallbackException();
+            yield return ExtendDurationExpiresOnTicker();
+            yield return ExtendThenRemoveSingleRestartsOnTicker();
+            yield return MaxDurationCapsExtendOnTicker();
 
             Application.logMessageReceived -= CountErrorLogs;
 
@@ -645,6 +653,139 @@ namespace Test
             yield return null;
         }
 
+        // 셀프체크 ED는 시계를 바꿔 끼우고 Tick을 직접 불렀다 — 여기선 실제 시간이 흐르고 중앙 Tick이 만료시킨다
+        private IEnumerator ExtendDurationExpiresOnTicker()
+        {
+            GameplayEffectAsset extend = MakeExtendEffect(GameplayEffectStackingExpirationPolicy.ClearEntireStack);
+            AbilitySystemComponent asc = MakeAsc("Lifecycle_ExtendClear");
+            var observed = new ExtendObservation();
+            int errorsBefore = _errorLogs;
+            yield return ObserveExtendUntilRemoved(asc, extend, observed);
+
+            Check($"EP-1 지속 {ExtendBaseDuration}초 Extend GE를 {ExtendReapplyDelay}초 뒤 다시 걸면 지속 시간 = {ExtendBaseDuration} + 남은 시간 (관측 남은 {observed.RemainingBefore:F3} → {observed.Extended:F3})", observed.Reapplied && Approx(observed.Extended, ExtendBaseDuration + observed.RemainingBefore));
+            Check($"EP-2 Refresh였으면 끝났을 시점({ExtendBaseDuration}초 뒤)에도 스택 2·Speed {2 * ExtendSpeedPerStack} 유지 (관측 확인 {observed.SampledPastRefresh}/{observed.HeldPastRefresh})", observed.SampledPastRefresh && observed.HeldPastRefresh);
+            Check($"EP-3 중앙 Tick이 늘어난 끝 시각에 통째로 제거, Speed 0 (관측 끝 시각과 차이 {observed.RemovedAt - observed.ExpectedEnd:F4}초, 그 프레임 {observed.RemovedFrameDelta:F4}초)", EndedOnTime(observed.RemovedAt, observed.ExpectedEnd, observed.RemovedFrameDelta) && CountEffects(asc, extend) == 0 && Approx(Speed(asc), 0f));
+            Check("EP-7a Extend × ClearEntireStack 동안 에러 없음", _errorLogs == errorsBefore);
+
+            Destroy(asc.gameObject);
+            yield return null;
+        }
+
+        // UE도 Extend + 만료가 ClearEntireStack이 아니면 경고만 낸다(GameplayEffect.cpp:343) — 스택 하나가 빠지면 늘어난 지속 시간 전체로 다시 시작한다
+        private IEnumerator ExtendThenRemoveSingleRestartsOnTicker()
+        {
+            GameplayEffectAsset extend = MakeExtendEffect(GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration);
+            AbilitySystemComponent asc = MakeAsc("Lifecycle_ExtendRemoveSingle");
+            ActiveGameplayEffectHandle handle = asc.ApplyGameplayEffectToSelf(extend);
+            yield return new WaitForSeconds(ExtendReapplyDelay);
+
+            asc.ApplyGameplayEffectToSelf(extend);
+            ActiveGameplayEffect active = asc.GetActiveGameplayEffect(handle);
+            if (active == null || asc.GetCurrentStackCount(handle) != 2)
+            {
+                Check("EP-4 전제 불성립 — 다시 걸기 전에 GE가 만료됨(프레임이 너무 느림)", false);
+                Destroy(asc.gameObject);
+                yield break;
+            }
+
+            float extended = active.GetDuration();
+            double firstEnd = active.GetEndTime();
+            double droppedAt = -1d;
+            float droppedFrameDelta = 0f;
+            float speedAfterDrop = -1f;
+            double removedAt = -1d;
+            float removedFrameDelta = 0f;
+            ActiveGameplayEffectEvents events = asc.GetActiveEffectEventSet(handle);
+            events.OnStackChanged += (changed, newCount, oldCount) =>
+            {
+                if (oldCount == 2 && newCount == 1)
+                {
+                    droppedAt = asc.GetWorldTime();
+                    droppedFrameDelta = Time.deltaTime;
+                    speedAfterDrop = Speed(asc);
+                }
+            };
+            asc.OnAnyGameplayEffectRemoved += removed =>
+            {
+                removedAt = asc.GetWorldTime();
+                removedFrameDelta = Time.deltaTime;
+            };
+
+            int errorsBefore = _errorLogs;
+            float deadline = Time.time + 2f * extended + 0.5f;
+            while (removedAt < 0d && Time.time < deadline)
+            {
+                yield return null;
+            }
+
+            Check($"EP-4 늘어난 끝 시각에 스택 2→1, Speed {ExtendSpeedPerStack} (관측 지속 {extended:F3}, 끝 시각과 차이 {droppedAt - firstEnd:F4}초, 그 프레임 {droppedFrameDelta:F4}초, Speed {speedAfterDrop})", EndedOnTime(droppedAt, firstEnd, droppedFrameDelta) && Approx(speedAfterDrop, ExtendSpeedPerStack));
+            Check($"EP-5 스택이 빠진 시각 + 늘어난 지속 시간 {extended:F3}초에 제거, Speed 0 (관측 차이 {removedAt - (droppedAt + extended):F4}초, 그 프레임 {removedFrameDelta:F4}초)", droppedAt >= 0d && EndedOnTime(removedAt, droppedAt + extended, removedFrameDelta) && CountEffects(asc, extend) == 0 && Approx(Speed(asc), 0f));
+            Check("EP-7b Extend × RemoveSingle 동안 에러 없음", _errorLogs == errorsBefore);
+
+            Destroy(asc.gameObject);
+            yield return null;
+        }
+
+        private IEnumerator MaxDurationCapsExtendOnTicker()
+        {
+            GameplayEffectAsset capped = MakeExtendEffect(GameplayEffectStackingExpirationPolicy.ClearEntireStack);
+            SetPrivateField(capped, "_maxDurationMagnitude", MakeScalableMagnitude(ExtendMaxDuration));
+            AbilitySystemComponent asc = MakeAsc("Lifecycle_ExtendMax");
+            var observed = new ExtendObservation();
+            int errorsBefore = _errorLogs;
+            yield return ObserveExtendUntilRemoved(asc, capped, observed);
+
+            bool overMax = ExtendBaseDuration + observed.RemainingBefore > ExtendMaxDuration;
+            Check($"EP-6 늘어난 {ExtendBaseDuration} + 남은 시간이 최대 {ExtendMaxDuration}초를 넘으면 {ExtendMaxDuration}초로 잘리고 다시 건 시각 + {ExtendMaxDuration}초에 제거 (전제 넘음 {overMax}, 관측 지속 {observed.Extended:F3}, 끝 시각과 차이 {observed.RemovedAt - observed.ExpectedEnd:F4}초, 그 프레임 {observed.RemovedFrameDelta:F4}초)", observed.Reapplied && overMax && Approx(observed.Extended, ExtendMaxDuration) && EndedOnTime(observed.RemovedAt, observed.ExpectedEnd, observed.RemovedFrameDelta) && Approx(Speed(asc), 0f));
+            Check("EP-7c Extend + 최대 지속 시간 동안 에러 없음", _errorLogs == errorsBefore);
+
+            Destroy(asc.gameObject);
+            yield return null;
+        }
+
+        // 걸고 → 잠깐 뒤 다시 걸어 늘어난 지속 시간을 재고 → 중앙 Tick이 통째로 지울 때까지 실제 시간으로 기다린다
+        private IEnumerator ObserveExtendUntilRemoved(AbilitySystemComponent asc, GameplayEffectAsset definition, ExtendObservation observed)
+        {
+            ActiveGameplayEffectHandle handle = asc.ApplyGameplayEffectToSelf(definition);
+            asc.OnAnyGameplayEffectRemoved += removed =>
+            {
+                observed.RemovedAt = asc.GetWorldTime();
+                observed.RemovedFrameDelta = Time.deltaTime;
+            };
+            yield return new WaitForSeconds(ExtendReapplyDelay);
+
+            ActiveGameplayEffect active = asc.GetActiveGameplayEffect(handle);
+            if (active == null)
+            {
+                yield break;
+            }
+
+            observed.RemainingBefore = active.GetTimeRemaining(asc.GetWorldTime());
+            asc.ApplyGameplayEffectToSelf(definition);
+            double reappliedAt = asc.GetWorldTime();
+            observed.Reapplied = asc.GetCurrentStackCount(handle) == 2;
+            observed.Extended = active.GetDuration();
+            observed.ExpectedEnd = reappliedAt + observed.Extended;
+
+            float deadline = Time.time + observed.Extended + 0.5f;
+            while (observed.RemovedAt < 0d && Time.time < deadline)
+            {
+                yield return null;
+                if (!observed.SampledPastRefresh && observed.RemovedAt < 0d && asc.GetWorldTime() - reappliedAt > ExtendBaseDuration + 0.02)
+                {
+                    observed.SampledPastRefresh = true;
+                    observed.HeldPastRefresh = asc.GetCurrentStackCount(handle) == 2 && Approx(Speed(asc), 2 * ExtendSpeedPerStack);
+                }
+            }
+        }
+
+        // 끝 시각을 지난 첫 Tick에 끝나야 한다 — 늦어도 그 프레임 간격 안
+        private static bool EndedOnTime(double endedAt, double expectedEnd, float frameDelta)
+        {
+            double late = endedAt - expectedEnd;
+            return endedAt >= 0d && late >= -1e-4 && late <= frameDelta + Eps;
+        }
+
         // Ticker 등록 목록(internal)을 리플렉션으로 본다 — 등록·해제 짝을 관측하는 장치
         private static IList TickerRegistered()
         {
@@ -679,6 +820,18 @@ namespace Test
             {
                 Log.Add($"{Name}.OnRemove");
             }
+        }
+
+        private sealed class ExtendObservation
+        {
+            public bool Reapplied;
+            public float RemainingBefore;
+            public float Extended;
+            public double ExpectedEnd;
+            public bool SampledPastRefresh;
+            public bool HeldPastRefresh;
+            public double RemovedAt = -1d;
+            public float RemovedFrameDelta;
         }
 
         private static int Count(string entry)
@@ -732,6 +885,15 @@ namespace Test
             GameplayEffectAsset ge = MakeEffect(GameplayEffectType.Duration, modifier);
             SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(100f));
             SetPrivateField(ge, "_stackingType", stackingType);
+            return ge;
+        }
+
+        private GameplayEffectAsset MakeExtendEffect(GameplayEffectStackingExpirationPolicy expirationPolicy)
+        {
+            GameplayEffectAsset ge = MakeStackingEffect(GameplayEffectStackingType.AggregateByTarget, MakeModifier(CharacterAttributeSet.SpeedAttribute, ExtendSpeedPerStack));
+            SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(ExtendBaseDuration));
+            SetPrivateField(ge, "_stackDurationRefreshPolicy", GameplayEffectStackingDurationPolicy.ExtendDuration);
+            SetPrivateField(ge, "_stackExpirationPolicy", expirationPolicy);
             return ge;
         }
 
