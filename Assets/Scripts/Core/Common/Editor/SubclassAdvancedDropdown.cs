@@ -73,26 +73,11 @@ namespace Core.Common.Editor
                 root.AddSeparator();
             }
 
-            // 같은 경로의 폴더를 한 번만 만들도록 경로별 폴더 항목을 모은다. 키는 루트부터 그 폴더까지의 경로.
             var folders = new Dictionary<string, AdvancedDropdownItem>();
-            foreach ((Type type, string[] segments) in GetMenuEntries())
+            foreach (Type type in OrderByMenuPath(_types))
             {
-                AdvancedDropdownItem parent = root;
-                string folderPath = string.Empty;
-                for (int i = 0; i < segments.Length - 1; i++)
-                {
-                    folderPath = folderPath + "/" + segments[i];
-                    if (!folders.TryGetValue(folderPath, out AdvancedDropdownItem folder))
-                    {
-                        folder = new AdvancedDropdownItem(segments[i]);
-                        parent.AddChild(folder);
-                        folders.Add(folderPath, folder);
-                    }
-
-                    parent = folder;
-                }
-
-                parent.AddChild(new TypeItem(segments[^1], type, id++));
+                AdvancedDropdownItem parent = GetOrAddMenuFolder(root, type, folders);
+                parent.AddChild(new TypeItem(GetMenuItemName(type), type, id++));
             }
 
             if (_onNewScript != null)
@@ -124,20 +109,42 @@ namespace Core.Common.Editor
             }
         }
 
-        // 팝업은 추가한 순서대로 보이므로 경로순으로 정렬해 폴더·항목이 이름순으로 놓이게 한다.
-        private IEnumerable<(Type Type, string[] Segments)> GetMenuEntries()
+        /// <summary>팝업은 추가한 순서대로 보이므로 메뉴 경로(폴더 + 항목 이름)순으로 정렬해 폴더·항목이 이름순으로 놓이게 한다.</summary>
+        public static IEnumerable<Type> OrderByMenuPath(IEnumerable<Type> types)
         {
-            return _types
-                .Select(type => (Type: type, Segments: GetMenuSegments(type)))
-                .OrderBy(entry => string.Join("/", entry.Segments), StringComparer.Ordinal);
+            return types.OrderBy(type => string.Join("/", GetMenuFolders(type).Append(GetMenuItemName(type))), StringComparer.Ordinal);
         }
 
-        private static string[] GetMenuSegments(Type type)
+        /// <summary><paramref name="type"/>의 <see cref="SubclassMenuAttribute"/> 폴더를 루트부터 따라 내려가(없는 폴더는 만들어) 마지막 폴더를 돌려준다. <paramref name="folders"/>는 한 팝업 안에서 같은 경로 폴더를 한 번만 만들도록 공유하는 캐시(키 = 루트부터 그 폴더까지의 경로).</summary>
+        public static AdvancedDropdownItem GetOrAddMenuFolder(AdvancedDropdownItem root, Type type, Dictionary<string, AdvancedDropdownItem> folders)
+        {
+            AdvancedDropdownItem parent = root;
+            string folderPath = string.Empty;
+            foreach (string segment in GetMenuFolders(type))
+            {
+                folderPath = folderPath + "/" + segment;
+                if (!folders.TryGetValue(folderPath, out AdvancedDropdownItem folder))
+                {
+                    folder = new AdvancedDropdownItem(segment);
+                    parent.AddChild(folder);
+                    folders.Add(folderPath, folder);
+                }
+
+                parent = folder;
+            }
+
+            return parent;
+        }
+
+        public static string GetMenuItemName(Type type)
+        {
+            return ObjectNames.NicifyVariableName(type.Name);
+        }
+
+        private static string[] GetMenuFolders(Type type)
         {
             var menu = (SubclassMenuAttribute)Attribute.GetCustomAttribute(type, typeof(SubclassMenuAttribute), false);
-            string[] folders = menu != null ? (menu.Path ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries) : new[] { DefaultFolder };
-            string leaf = ObjectNames.NicifyVariableName(type.Name);
-            return folders.Append(leaf).ToArray();
+            return menu != null ? (menu.Path ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries) : new[] { DefaultFolder };
         }
     }
 }

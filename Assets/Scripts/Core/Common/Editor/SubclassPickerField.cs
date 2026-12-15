@@ -6,7 +6,7 @@ namespace Core.Common.Editor
 {
     /// <summary>
     /// 서브클래스 선택기의 한 줄 — 왼쪽은 선택된 타입의 소스 스크립트를 오브젝트 참조 필드처럼(단일 클릭→Project ping, 더블 클릭→스크립트 열기), 오른쪽은 타입 선택 풀다운 버튼.
-    /// 무엇을 고르고 어디에 넣을지는 호출측(<see cref="SubclassOfDrawer"/>·<see cref="SerializeReferenceSelectorDrawer"/>)이 정한다.
+    /// 무엇을 고르고 어디에 넣을지는 호출측(<see cref="SubclassOfDrawer"/>·<see cref="SerializeReferenceSelectorDrawer"/>, 어트리뷰트 선택기)이 정한다.
     /// </summary>
     internal static class SubclassPickerField
     {
@@ -19,10 +19,22 @@ namespace Core.Common.Editor
         /// </summary>
         public static bool Draw(Rect position, Type current, string currentName, out Rect popupRect)
         {
+            string display = current != null
+                ? ObjectNames.NicifyVariableName(current.Name)
+                : string.IsNullOrEmpty(currentName) ? "None" : "Missing";
+
+            return DrawWithDisplay(position, current, display, out popupRect);
+        }
+
+        /// <summary>
+        /// 표시 글자를 호출측이 정하는 한 줄(예: 어트리뷰트 선택기의 "Set.Attribute"). <paramref name="scriptType"/>은 아이콘·ping/open 대상 스크립트의 타입이고, null이면 비활성 표시만 한다.
+        /// </summary>
+        public static bool DrawWithDisplay(Rect position, Type scriptType, string display, out Rect popupRect)
+        {
             Rect scriptRect = new Rect(position.x, position.y, position.width - DropdownWidth - Gap, position.height);
             Rect dropdownRect = new Rect(position.xMax - DropdownWidth, position.y, DropdownWidth, position.height);
 
-            DrawScriptField(scriptRect, current, currentName);
+            DrawScriptField(scriptRect, scriptType, display);
 
             popupRect = position;
             if (popupRect.width > SubclassAdvancedDropdown.MinWidth)
@@ -33,13 +45,9 @@ namespace Core.Common.Editor
             return EditorGUI.DropdownButton(dropdownRect, GUIContent.none, FocusType.Keyboard, EditorStyles.miniPullDown);
         }
 
-        private static void DrawScriptField(Rect rect, Type current, string currentName)
+        private static void DrawScriptField(Rect rect, Type scriptType, string display)
         {
-            MonoScript script = current != null ? EditorTypeUtility.FindScript(current) : null;
-
-            string display = current != null
-                ? ObjectNames.NicifyVariableName(current.Name)
-                : string.IsNullOrEmpty(currentName) ? "None" : "Missing";
+            MonoScript script = scriptType != null ? EditorTypeUtility.FindScript(scriptType) : null;
 
             Texture icon = script != null ? AssetPreview.GetMiniThumbnail(script) : null;
 
