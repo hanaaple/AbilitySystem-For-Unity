@@ -218,7 +218,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 |---|---|---|
 | 컨텍스트·Spec 생성 | `MakeEffectContext()` · `MakeOutgoingSpec(effect, ctx, level)` | `AbilitySystemComponent.cs` |
 | GE 적용(자신/대상) | `ApplyGameplayEffectToSelf` · `ApplyGameplayEffectToTarget` · `ApplyGameplayEffectSpecToSelf/ToTarget` | 〃 |
-| 해제 | `RemoveActiveGameplayEffect(handle)` · `RemoveActiveEffects(query)` | 〃 |
+| 해제 | `RemoveActiveGameplayEffect(handle)` · `RemoveActiveEffects(query)` · `RemoveActiveGameplayEffectBySourceEffect(effect, instigator)` | 〃 |
 | 질의 | `GetActiveEffects(query)` · `GetActiveEffectsTimeRemaining(query)` 등 | 〃 |
 | 코스트 확인 | `CanApplyAttributeModifiers(effect, level, context)` | 〃 |
 | 억제 | `SetActiveGameplayEffectInhibit(handle, inhibit)` | 〃 |
@@ -242,6 +242,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `FGameplayEffectContext::AddHitResult` · `Duplicate` | 같음(`RaycastHit` 하나) | Origin·공유 포인터 없음 |
 | `UGameplayEffect::DurationMagnitude` · `FGameplayEffectSpec::SetDuration` | `DurationMagnitude` · `SetDuration(값, 잠금)` | 지속 시간 어트리뷰트(Outgoing/Incoming Duration) 없음. 적용 때 확정한 값은 잠긴 Spec에도 넣는다(만료를 Spec 값으로 판정해서 — UE는 타이머에만 씀) |
 | `UGameplayEffect::MaxDurationMagnitude` | `MaxDurationMagnitude` | 같음 — Modifier Magnitude, 적용 Spec으로 계산 |
+| `RemoveActiveGameplayEffectBySourceEffect` | 같은 이름 | 파괴된 시전자를 넘기면 그 시전자가 건 것만 지운다(참조 비교). UE는 GC 시점에 따라 아무것도 안 지우거나 전부 지운다 — Unity `== null`이 파괴된 객체를 null로 보는 것도 피한다 |
 | `FGameplayEffectSpecHandle` | (생략) | Spec이 이미 class |
 | Gameplay Cue | (없음) | 🔜 |
 
@@ -251,7 +252,6 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 
 | 항목 | 내용 |
 |---|---|
-| GE 에셋·시전자로 제거 | 그 GE 에셋으로 걸린 활성 GE를 (시전자를 주면 그 시전자 것만) 지우거나 스택을 빼는 ASC API(UE `RemoveActiveGameplayEffectBySourceEffect`) |
 | Gameplay Cue | GE 적용/해제 시 연출 트리거 |
 | Execution 부가 | Transient 집계기 · `PassedInTags` · Conditional GE |
 | 부가 Component | Chance to Apply · Additional Effects |
