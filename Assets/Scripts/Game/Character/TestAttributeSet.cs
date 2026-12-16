@@ -8,12 +8,12 @@ namespace Game.Character
     /// AttributeSet 훅 검증용 Set. <c>damage</c>는 meta attribute — GE가 여기에 데미지를 넣으면 <see cref="PostGameplayEffectExecute"/>가 Health에서 빼고 0으로 되돌린다.
     /// Health CurrentValue는 [0, <see cref="MaxHealth"/>]로 클램프한다.
     /// </summary>
-    public class TestAtrributeSet : AttributeSet
+    public class TestAttributeSet : AttributeSet
     {
         public const float MaxHealth = 100f;
 
-        public static readonly GameplayAttributeHandle HealthAttribute = GameplayAttributeHandle.Create<TestAtrributeSet>(nameof(Health));
-        public static readonly GameplayAttributeHandle DamageAttribute = GameplayAttributeHandle.Create<TestAtrributeSet>(nameof(Damage));
+        public static readonly GameplayAttributeHandle HealthAttribute = GameplayAttributeHandle.Create<TestAttributeSet>(nameof(Health));
+        public static readonly GameplayAttributeHandle DamageAttribute = GameplayAttributeHandle.Create<TestAttributeSet>(nameof(Damage));
 
         public AttributeData Health;
         public AttributeData Damage;

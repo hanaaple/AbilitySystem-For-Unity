@@ -1,11 +1,13 @@
 using Core.AbilitySystem.Effect;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 using Random = UnityEngine.Random;
 
 namespace Game.Character
 {
     /// <summary>시전자 공격력으로 체력을 깎는다. 공격력의 일정 범위에서 무작위로 정하고, 컨텍스트 피격 정보의 부위가 머리면 배율을 곱한다. 대상에게 실드가 있으면 실드부터 깎고 남은 만큼만 체력을 깎는다.</summary>
+    [SubclassMenu("Character")]
     public sealed class DamageExecution : GameplayEffectExecution
     {
         private const float MinDamageRatio = 0.95f;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -11,6 +12,7 @@ namespace Game.Abilities
     /// 입력을 누르는 동안 활성으로 남는다(달리기·조준). 효과는 Activation Owned Tags와, 활성 동안 걸어 두는 GE(예: 이동 속도 배율)로 나타난다.
     /// </summary>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class HoldInputAbility : CharacterGameplayAbility
     {
         [Tooltip("활성인 동안 소유자에게 걸어 두고 끝날 때 지우는 GE(Infinite).")]

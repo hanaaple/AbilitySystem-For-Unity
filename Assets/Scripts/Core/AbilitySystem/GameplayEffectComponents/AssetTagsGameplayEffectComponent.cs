@@ -1,17 +1,18 @@
 using System;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.GameplayEffectComponents
 {
     /// <summary>GE 에셋 자체가 가지는 태그(Asset Tags). 대상에게 부여되지 않는다.</summary>
     /// <remarks>UE: UAssetTagsGameplayEffectComponent</remarks>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class AssetTagsGameplayEffectComponent : GameplayEffectComponent
     {
         [Tooltip("이 GE가 가지는 태그. 대상에게 주지 않는다.")]
-        [SerializeField] [FormerlySerializedAs("inheritableAssetTags")] private InheritedTagContainer _inheritableAssetTags = new();
+        [SerializeField] private InheritedTagContainer _inheritableAssetTags = new();
 
         /// <remarks>UE: UAssetTagsGameplayEffectComponent::OnGameplayEffectChanged</remarks>
         public override void OnGameplayEffectChanged()

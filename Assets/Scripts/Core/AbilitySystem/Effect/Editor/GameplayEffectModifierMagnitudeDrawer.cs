@@ -9,14 +9,14 @@ namespace Core.AbilitySystem.Effect.Editor
     /// <summary>
     /// GameplayEffectModifierMagnitude를 옅은 박스 안에 그린다 — 접기 제목 + Calc Type + 값 영역. 값 영역은 Calc Type 뒤 필드를 차례로 그리고,
     /// 어느 필드가 보일지는 각 필드의 [ConditionalShow]가 정한다. 값 필드의 모양·요약은 그 필드의 드로어가 가지며, 이 드로어는 값 필드의 내부를 모른다.
-    /// 접으면 제목 옆 한 줄 요약만 남는다. GE Modifier와 Execution Calculation Modifier가 같이 쓴다.
+    /// 접으면 제목 옆 한 줄 요약만 남는다. GE Modifier·Execution Calculation Modifier·GE 최대 지속 시간이 같이 쓴다.
     /// </summary>
     [CustomPropertyDrawer(typeof(GameplayEffectModifierMagnitude))]
     public sealed class GameplayEffectModifierMagnitudeDrawer : PropertyDrawer
     {
         private const string MagnitudeCalculationTypeName = "_magnitudeCalculationType";
 
-        private const string Title = "Modifier Magnitude";
+        private const string DefaultTitle = "Modifier Magnitude";
         private const float LineGap = 4f;
         private const float BoxPadX = 4f;
         private const float BoxPadY = 3f;
@@ -49,6 +49,8 @@ namespace Core.AbilitySystem.Effect.Editor
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
+            // 제목은 필드 라벨(필드 이름 또는 [InspectorLabel]). Unity가 돌려쓰는 라벨이라 자식 높이를 재기 전에 읽는다 — 재고 나면 자식 이름으로 바뀌어 있다
+            string fieldTitle = string.IsNullOrEmpty(label.text) ? DefaultTitle : label.text;
             SerializedProperty calcType = property.FindPropertyRelative(MagnitudeCalculationTypeName);
 
             float lineH = EditorGUIUtility.singleLineHeight;
@@ -58,7 +60,7 @@ namespace Core.AbilitySystem.Effect.Editor
             Rect boxRect = new Rect(position.x - BoxPadX, position.y - BoxPadY, position.width + BoxPadX * 2, GetPropertyHeight(property, label) + BoxPadY * 2);
             EditorGUI.DrawRect(boxRect, new Color(0f, 0f, 0f, 0.12f));
 
-            string title = property.isExpanded ? Title : $"{Title}   —   {GetSummary(property)}";
+            string title = property.isExpanded ? fieldTitle : $"{fieldTitle}   —   {GetSummary(property)}";
             Rect foldoutRect = new Rect(position.x + FoldoutIndent, position.y, position.width - FoldoutIndent, lineH);
             property.isExpanded = EditorGUI.Foldout(foldoutRect, property.isExpanded, title, true, EditorDrawUtility.BoldFoldoutStyle);
 

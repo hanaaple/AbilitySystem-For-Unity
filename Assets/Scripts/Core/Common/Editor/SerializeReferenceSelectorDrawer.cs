@@ -22,7 +22,7 @@ namespace Core.Common.Editor
                 return height;
             }
 
-            foreach (SerializedProperty child in GetVisibleChildren(property))
+            foreach (SerializedProperty child in EditorDrawUtility.GetVisibleChildren(property))
             {
                 height += EditorGUIUtility.standardVerticalSpacing + EditorGUI.GetPropertyHeight(child, true);
             }
@@ -77,26 +77,13 @@ namespace Core.Common.Editor
             float y = line.yMax;
             using (new EditorGUI.IndentLevelScope())
             {
-                foreach (SerializedProperty child in GetVisibleChildren(property))
+                foreach (SerializedProperty child in EditorDrawUtility.GetVisibleChildren(property))
                 {
                     y += EditorGUIUtility.standardVerticalSpacing;
                     float childHeight = EditorGUI.GetPropertyHeight(child, true);
                     EditorGUI.PropertyField(new Rect(position.x, y, position.width, childHeight), child, true);
                     y += childHeight;
                 }
-            }
-        }
-
-        // 높이 계산과 그리기가 같은 목록을 쓰도록 한 곳에서 자식을 연다(editor-drawer-guide '높이와 그리기 소스 일치').
-        private static IEnumerable<SerializedProperty> GetVisibleChildren(SerializedProperty property)
-        {
-            SerializedProperty child = property.Copy();
-            SerializedProperty end = property.GetEndProperty();
-            bool enterChildren = true;
-            while (child.NextVisible(enterChildren) && !SerializedProperty.EqualContents(child, end))
-            {
-                enterChildren = false;
-                yield return child;
             }
         }
 

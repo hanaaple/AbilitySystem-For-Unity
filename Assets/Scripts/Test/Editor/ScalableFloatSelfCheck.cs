@@ -188,6 +188,8 @@ namespace Test.Editor
             SetPrivateField(ge, "_period", new ScalableFloat(1f, new CurveTableRowHandle(table, PeriodRow)));
             SetPrivateField(ge, "_executePeriodicEffectOnApplication", false);
             SetPrivateField(ge, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
+            // 스택이 늘면 magnitude도 늘어 주기 여부 뒤집기만 보려고 스택 1에 묶는다
+            SetPrivateField(ge, "_stackLimitCount", 1);
             GameplayTag grantedTag = AddGrantedTag(ge);
 
             ActiveGameplayEffectsContainer container = GetContainer(asc);
@@ -197,7 +199,7 @@ namespace Test.Editor
 
             int tagEvents = 0;
             OnGameplayEffectTagCountChanged onTag = (tag, count) => tagEvents++;
-            asc.RegisterGameplayTagEvent(grantedTag, onTag, GameplayTagEventType.AnyCountChange);
+            asc.RegisterGameplayTagEvent(grantedTag, onTag, GameplayTagEventType.NewOrRemoved);
 
             asc.ApplyGameplayEffectToSelf(ge, default, 2f);
             check("D-2 레벨 2(주기 1초)로 다시 적용 → mod를 걷어 Health Current 100", Approx(asc.GetAttributeCurrentValue(health), 100f));
@@ -207,8 +209,8 @@ namespace Test.Editor
 
             asc.ApplyGameplayEffectToSelf(ge, default, 1f);
             check("D-4 레벨 1로 다시 적용 → mod로 다시 걸려 Health Current 120", Approx(asc.GetAttributeCurrentValue(health), 120f));
-            check("D-5 주기 여부가 뒤집혀도 부여 태그는 그대로(개수 변화 이벤트 0)", tagEvents == 0 && asc.GetTagCount(grantedTag) == 1);
-            asc.UnregisterGameplayTagEvent(onTag, grantedTag, GameplayTagEventType.AnyCountChange);
+            check("D-5 주기 여부가 뒤집혀도 부여 태그는 그대로(생김·없어짐 이벤트 0)", tagEvents == 0 && asc.GetTagCount(grantedTag) == 1);
+            asc.UnregisterGameplayTagEvent(onTag, grantedTag, GameplayTagEventType.NewOrRemoved);
 
             asc.RemoveActiveGameplayEffect(handle);
             check("D-6 제거 → 남은 mod 없이 Health Current = Base 110, 태그 해제", Approx(asc.GetAttributeCurrentValue(health), 110f) && asc.GetTagCount(grantedTag) == 0);

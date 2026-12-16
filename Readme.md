@@ -87,13 +87,13 @@ Unreal Engine 5의 Gameplay Ability System(GAS)을 Unity로 다시 구현한 어
 | 시스템 | 내용 | 문서 |
 |---|---|---|
 | Attribute | 타입이 있는 `AttributeSet`, 런타임 핸들(FieldInfo 캐싱), 초기 스탯 GE, 값 변경 훅 6종 | [attribute](dev-docs/project/architecture/ability-system/attribute.md) |
-| GameplayEffect | SO 정의와 런타임 Spec 분리, Modifier 6종, Instant/Duration/Infinite, 주기 실행, Execution, GE Component, 스택(수 1), 질의·이벤트 | [gameplay-effect](dev-docs/project/architecture/ability-system/gameplay-effect.md) |
+| GameplayEffect | SO 정의와 런타임 Spec 분리, Modifier 6종, Instant/Duration/Infinite, 주기 실행, Execution, GE Component, SetByCaller, 레벨별 ScalableFloat(커브 테이블), 스택(상한·만료 정책·overflow), 질의·이벤트 | [gameplay-effect](dev-docs/project/architecture/ability-system/gameplay-effect.md) |
 | Aggregator | 어트리뷰트별 CurrentValue 집계, 참조하는 값이 바뀌면 다시 계산 | [aggregator](dev-docs/project/architecture/ability-system/aggregator.md) |
 | Capture | Source/Target, snapshot 캡처 (AttributeBased·Execution에서 사용) | [capture](dev-docs/project/architecture/ability-system/capture.md) |
 | GameplayTag | 계층 태그·컨테이너·질의, ASC 소유 태그(개수), GE 태그 연동, 태그 피커·관리 창·Query 편집기 | [gameplay-tag](dev-docs/project/architecture/ability-system/gameplay-tag.md) |
 | GameplayAbility | 생명주기, 인스턴싱, 코스트·쿨다운·커밋, 태그 차단·취소, 입력, 이벤트 | [gameplay-ability](dev-docs/project/architecture/ability-system/gameplay-ability.md) |
 
-남은 것: GameplayCue, AbilityTask, GameplayEvent, SetByCaller, ScalableFloat 커브, GE 스택 수 2 이상.
+남은 것: GameplayCue, AbilityTask, GameplayEvent.
 하지 않는 것: Replication(네트워크 복제), Prediction(예측).
 
 ## 구조

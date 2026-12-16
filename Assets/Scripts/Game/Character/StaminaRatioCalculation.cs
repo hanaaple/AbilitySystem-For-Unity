@@ -1,7 +1,9 @@
 using Core.AbilitySystem.Effect;
+using Core.Common;
 
 namespace Game.Character
 {
+    [SubclassMenu("Character")]
     public sealed class StaminaRatioCalculation : GameplayModMagnitudeCalculation
     {
         private static readonly GameplayEffectAttributeCaptureDefinition StaminaDef = new(CharacterAttributeSet.StaminaAttribute, AttributeCaptureSource.Target, false);

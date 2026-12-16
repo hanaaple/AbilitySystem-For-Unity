@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.GameplayEffectComponents
@@ -8,6 +9,7 @@ namespace Core.AbilitySystem.GameplayEffectComponents
     /// <summary>이 GE가 적용될 때마다 질의에 맞는 다른 활성 GE를 제거한다.</summary>
     /// <remarks>UE: URemoveOtherGameplayEffectComponent</remarks>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class RemoveOtherGameplayEffectComponent : GameplayEffectComponent
     {
         [Tooltip("적용될 때 이 질의 중 하나라도 맞는 활성 GE를 제거한다. 이 GE 자신은 제거하지 않는다.")]

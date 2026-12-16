@@ -1622,6 +1622,14 @@ namespace Test.Editor
             return (GameplayModifier)boxed;
         }
 
+        private static GameplayEffectModifierMagnitude MakeScalableMagnitude(float value)
+        {
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(value));
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
+        }
+
         private static void SetPrivateField(object target, string name, object value)
         {
             FieldInfo field = target.GetType().GetField(name, NonPublicInstance);
@@ -1669,7 +1677,7 @@ namespace Test.Editor
         private static GameplayEffectAsset MakeCooldownEffect(GameplayTag cooldownTag, float duration, List<UnityEngine.Object> created)
         {
             GameplayEffectAsset effect = MakeEffect(GameplayEffectType.Duration, created);
-            SetPrivateField(effect, "_duration", duration);
+            SetPrivateField(effect, "_durationMagnitude", MakeScalableMagnitude(duration));
             TargetTagsGameplayEffectComponent grantCooldown = new TargetTagsGameplayEffectComponent();
             grantCooldown.GetConfiguredTargetTagChanges().AddTag(cooldownTag);
             SetPrivateField(effect, "_gameplayEffectComponents", new List<GameplayEffectComponent> { grantCooldown });
@@ -1715,7 +1723,7 @@ namespace Test.Editor
             return container;
         }
 
-        // 에디터에선 ASC.Update가 돌지 않아 시간을 흘린 뒤 컨테이너 Tick을 직접 부른다.
+        // 에디터에선 AbilitySystemTicker가 돌지 않아 시간을 흘린 뒤 컨테이너 Tick을 직접 부른다.
         private static void Tick(AbilitySystemComponent asc, float deltaTime)
         {
             AdvanceClock(asc, deltaTime).Tick();

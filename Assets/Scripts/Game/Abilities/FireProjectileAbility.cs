@@ -4,6 +4,7 @@ using Core.AbilitySystem;
 using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Effect;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -11,6 +12,7 @@ namespace Game.Abilities
 {
     /// <summary>발동하면 시전 지점에서 시전자가 겨누는 지점으로 투사체를 생성하고 바로 끝난다(여러 개면 수평 부채꼴로). 날아가는 동안의 수명은 투사체가 가진다.</summary>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class FireProjectileAbility : CharacterGameplayAbility
     {
         [SerializeField] [FormerlySerializedAs("projectilePrefab")] private Projectile _projectilePrefab;
