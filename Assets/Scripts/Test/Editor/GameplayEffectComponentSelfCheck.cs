@@ -91,6 +91,7 @@ namespace Test.Editor
                 RunFactorInStackCountChecks(asc, grantedTag, Check);
                 RunStackInhibitChecks(asc, grantedTag, Check);
                 RunFinalPeriodicExecutionChecks(asc, Check);
+                RunRemoveBySourceEffectChecks(asc, grantedTag, Check);
             }
             catch (Exception e)
             {
@@ -1712,6 +1713,187 @@ namespace Test.Editor
             check("SN-4 제거하면 모두 거둠 — Current 100, 태그 0", Approx(asc.GetAttributeCurrentValue(health), 100f) && asc.GetTagCount(grantedTag) == 0);
 
             UnityEngine.Object.DestroyImmediate(stacking);
+        }
+
+        // ── RS. RemoveActiveGameplayEffectBySourceEffect — GE 에셋·시전자로 골라 지우거나 스택 빼기 ──
+        private static void RunRemoveBySourceEffectChecks(AbilitySystemComponent asc, GameplayTag grantedTag, Action<string, bool> check)
+        {
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            SetBase(asc, health, 100f);
+            GameObject otherGo = new GameObject("GameplayEffectComponentSelfCheck_RemoveBySourceOther");
+            GameObject destroyedGo = new GameObject("GameplayEffectComponentSelfCheck_RemoveBySourceDestroyed");
+            GameObject destroyedOtherGo = new GameObject("GameplayEffectComponentSelfCheck_RemoveBySourceDestroyedOther");
+            var created = new List<UnityEngine.Object>();
+            try
+            {
+                AbilitySystemComponent other = otherGo.AddComponent<AbilitySystemComponent>();
+                EnsureInitialized(other);
+                AddCharacterSet(other, 100f);
+
+                GameplayEffectAsset x = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateBySource);
+                GameplayEffectAsset y = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.AggregateBySource);
+                GameplayEffectAsset xClone = UnityEngine.Object.Instantiate(x);
+                GameplayEffectAsset xNone = MakeStackingEffect(grantedTag, health, GameplayEffectStackingType.None);
+                GameplayEffectAsset[] definitions = { x, y, xClone, xNone };
+                created.AddRange(definitions);
+
+                void ClearAll()
+                {
+                    foreach (GameplayEffectAsset definition in definitions)
+                    {
+                        asc.RemoveActiveEffects(new GameplayEffectQuery { EffectDefinition = definition });
+                    }
+                }
+
+                // X를 asc 자신 1스택 + other 2스택 — AggregateBySource라 시전자별로 따로 쌓인다
+                (ActiveGameplayEffectHandle Self, ActiveGameplayEffectHandle Other) ApplySelfOneOtherTwo()
+                {
+                    ActiveGameplayEffectHandle self = asc.ApplyGameplayEffectToSelf(x);
+                    other.ApplyGameplayEffectToTarget(x, asc);
+                    ActiveGameplayEffectHandle fromOther = other.ApplyGameplayEffectToTarget(x, asc);
+                    return (self, fromOther);
+                }
+
+                (ActiveGameplayEffectHandle s1, ActiveGameplayEffectHandle o1) = ApplySelfOneOtherTwo();
+                ActiveGameplayEffectHandle y1 = asc.ApplyGameplayEffectToSelf(y);
+                bool rs1Ready = !s1.Equals(o1) && asc.GetCurrentStackCount(s1) == 1 && asc.GetCurrentStackCount(o1) == 2 && Approx(asc.GetAttributeCurrentValue(health), 140f) && asc.GetTagCount(grantedTag) == 3;
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, null, -1);
+                check($"RS-1 (X, 시전자 null, -1) → X 둘 다 제거, Y 남음 — Health 110, 태그 1 (준비 성립 {rs1Ready})", rs1Ready && CountActive(asc, x) == 0 && asc.GetActiveGameplayEffect(y1) != null && Approx(asc.GetAttributeCurrentValue(health), 110f) && asc.GetTagCount(grantedTag) == 1);
+                ClearAll();
+
+                (ActiveGameplayEffectHandle s2, ActiveGameplayEffectHandle o2) = ApplySelfOneOtherTwo();
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, other, -1);
+                check("RS-2 (X, other, -1) → other 것만 제거, 자신 것 스택 1 남음 — Health 110", asc.GetActiveGameplayEffect(o2) == null && asc.GetCurrentStackCount(s2) == 1 && Approx(asc.GetAttributeCurrentValue(health), 110f));
+                ClearAll();
+
+                (ActiveGameplayEffectHandle s3, ActiveGameplayEffectHandle o3) = ApplySelfOneOtherTwo();
+                var stackEvents = new List<(int New, int Old)>();
+                ActiveGameplayEffectEvents otherEvents = asc.GetActiveEffectEventSet(o3);
+                otherEvents.OnStackChanged += (handle, newCount, oldCount) => stackEvents.Add((newCount, oldCount));
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, other, 1);
+                check($"RS-3 (X, other, 1) → other 것 2→1, 자신 것 1 그대로 — Health 120, OnStackChanged(1, 2) 한 번 (이벤트 {stackEvents.Count}회)", asc.GetCurrentStackCount(o3) == 1 && asc.GetCurrentStackCount(s3) == 1 && Approx(asc.GetAttributeCurrentValue(health), 120f) && stackEvents.Count == 1 && stackEvents[0] == (1, 2));
+                ClearAll();
+
+                (ActiveGameplayEffectHandle s4, ActiveGameplayEffectHandle o4) = ApplySelfOneOtherTwo();
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, null, 1);
+                check("RS-4 (X, 시전자 null, 1) → 자신 것(1) 제거, other 것 2→1 — 활성 1개, Health 110", asc.GetActiveGameplayEffect(s4) == null && asc.GetCurrentStackCount(o4) == 1 && CountActive(asc, x) == 1 && Approx(asc.GetAttributeCurrentValue(health), 110f));
+                ClearAll();
+
+                foreach ((string Id, int Stacks) boundary in new[] { ("RS-5a", 0), ("RS-5b", 2), ("RS-5c", 3) })
+                {
+                    other.ApplyGameplayEffectToTarget(x, asc);
+                    ActiveGameplayEffectHandle o5 = other.ApplyGameplayEffectToTarget(x, asc);
+                    bool ready = asc.GetCurrentStackCount(o5) == 2;
+                    asc.RemoveActiveGameplayEffectBySourceEffect(x, other, boundary.Stacks);
+                    check($"{boundary.Id} (X, other, {boundary.Stacks}) → 스택 2에서 통째 제거, Health 100 (준비 성립 {ready})", ready && asc.GetActiveGameplayEffect(o5) == null && Approx(asc.GetAttributeCurrentValue(health), 100f));
+                    ClearAll();
+                }
+
+                ActiveGameplayEffectHandle x6 = asc.ApplyGameplayEffectToSelf(x);
+                ActiveGameplayEffectHandle clone6 = asc.ApplyGameplayEffectToSelf(xClone);
+                bool rs6Ready = asc.GetActiveGameplayEffect(x6) != null && asc.GetActiveGameplayEffect(clone6) != null;
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, null, -1);
+                check($"RS-6 X와 X 복제본을 걸고 (X, null, -1) → X만 제거, 복제본 남음 (준비 성립 {rs6Ready})", rs6Ready && asc.GetActiveGameplayEffect(x6) == null && asc.GetActiveGameplayEffect(clone6) != null);
+                ClearAll();
+
+                ActiveGameplayEffectHandle n1 = asc.ApplyGameplayEffectToSelf(xNone);
+                ActiveGameplayEffectHandle n2 = asc.ApplyGameplayEffectToSelf(xNone);
+                bool rs7Ready = !n1.Equals(n2) && CountActive(asc, xNone) == 2;
+                asc.RemoveActiveGameplayEffectBySourceEffect(xNone, asc, -1);
+                check($"RS-7 스택 None 활성 2개, (X', 자신, -1) → 둘 다 제거 (준비 성립 {rs7Ready})", rs7Ready && CountActive(asc, xNone) == 0);
+                ClearAll();
+
+                ActiveGameplayEffectHandle o8 = other.ApplyGameplayEffectToTarget(x, asc);
+                asc.SetActiveGameplayEffectInhibit(o8, true);
+                ActiveGameplayEffect inhibited = asc.GetActiveGameplayEffect(o8);
+                bool rs8Ready = inhibited != null && inhibited.IsInhibited;
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, other, -1);
+                check($"RS-8 꺼진 GE도 (X, other, -1)로 제거 (준비 성립 {rs8Ready})", rs8Ready && asc.GetActiveGameplayEffect(o8) == null);
+                ClearAll();
+
+                var noInstigatorSpec = new GameplayEffectSpec(x, new GameplayEffectContextHandle(new GameplayEffectContext()));
+                ActiveGameplayEffectHandle c9 = asc.ApplyGameplayEffectSpecToSelf(noInstigatorSpec);
+                ActiveGameplayEffect noInstigator = asc.GetActiveGameplayEffect(c9);
+                GameplayEffectSpec noInstigatorActiveSpec = noInstigator?.Spec;
+                bool rs9Ready = noInstigatorActiveSpec != null && noInstigatorActiveSpec.Context.GetInstigator() == null;
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, asc, -1);
+                bool keptWithInstigator = asc.GetActiveGameplayEffect(c9) != null;
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, null, -1);
+                check($"RS-9 시전자 없는 컨텍스트로 건 GE — 시전자 지정이면 남고({keptWithInstigator}), null이면 제거 (준비 성립 {rs9Ready})", rs9Ready && keptWithInstigator && asc.GetActiveGameplayEffect(c9) == null);
+                ClearAll();
+
+                ActiveGameplayEffectHandle x10 = asc.ApplyGameplayEffectToSelf(x);
+                int logCount = 0;
+                Application.LogCallback countLogs = (message, stackTrace, type) => logCount++;
+                Application.logMessageReceived += countLogs;
+                Exception thrown = null;
+                bool probeObserved;
+                try
+                {
+                    Debug.Log("[GEComponent RS-10 probe] 로그 관측 장치 확인");
+                    probeObserved = logCount == 1;
+                    logCount = 0;
+                    asc.RemoveActiveGameplayEffectBySourceEffect(null, null, -1);
+                }
+                catch (Exception e)
+                {
+                    thrown = e;
+                    probeObserved = false;
+                }
+                finally
+                {
+                    Application.logMessageReceived -= countLogs;
+                }
+
+                string thrownName = thrown != null ? thrown.GetType().Name : "없음";
+                check($"RS-10 (null, null, -1) → 아무것도 안 지움, 예외·로그 없음 (관측 장치 성립 {probeObserved}, 로그 {logCount}, 예외 {thrownName})", probeObserved && thrown == null && logCount == 0 && asc.GetActiveGameplayEffect(x10) != null);
+                ClearAll();
+
+                // 파괴된 시전자 둘(A·B)·살아 있는 other·자신·시전자 없는 컨텍스트가 각각 X를 건다 — AggregateBySource라 따로 쌓인다
+                AbilitySystemComponent destroyed = destroyedGo.AddComponent<AbilitySystemComponent>();
+                EnsureInitialized(destroyed);
+                AddCharacterSet(destroyed, 100f);
+                AbilitySystemComponent destroyedOther = destroyedOtherGo.AddComponent<AbilitySystemComponent>();
+                EnsureInitialized(destroyedOther);
+                AddCharacterSet(destroyedOther, 100f);
+                ActiveGameplayEffectHandle d11 = destroyed.ApplyGameplayEffectToTarget(x, asc);
+                ActiveGameplayEffectHandle b11 = destroyedOther.ApplyGameplayEffectToTarget(x, asc);
+                ActiveGameplayEffectHandle o11 = other.ApplyGameplayEffectToTarget(x, asc);
+                ActiveGameplayEffectHandle s11 = asc.ApplyGameplayEffectToSelf(x);
+                var noInstigatorSpec11 = new GameplayEffectSpec(x, new GameplayEffectContextHandle(new GameplayEffectContext()));
+                ActiveGameplayEffectHandle n11 = asc.ApplyGameplayEffectSpecToSelf(noInstigatorSpec11);
+                UnityEngine.Object.DestroyImmediate(destroyedGo);
+                UnityEngine.Object.DestroyImmediate(destroyedOtherGo);
+                bool rs11Ready = destroyed == null && destroyedOther == null && CountActive(asc, x) == 5;
+                asc.RemoveActiveGameplayEffectBySourceEffect(x, destroyed, -1);
+                bool onlyDestroyedRemoved = asc.GetActiveGameplayEffect(d11) == null
+                    && asc.GetActiveGameplayEffect(b11) != null
+                    && asc.GetActiveGameplayEffect(o11) != null
+                    && asc.GetActiveGameplayEffect(s11) != null
+                    && asc.GetActiveGameplayEffect(n11) != null;
+                check($"RS-11 (X, 파괴된 A, -1) → A가 건 것만 제거 — 파괴된 B·other·자신·시전자 없는 것은 남음 (준비 성립 {rs11Ready}, 남은 X {CountActive(asc, x)})", rs11Ready && onlyDestroyedRemoved);
+                ClearAll();
+            }
+            finally
+            {
+                foreach (UnityEngine.Object obj in created)
+                {
+                    UnityEngine.Object.DestroyImmediate(obj);
+                }
+
+                UnityEngine.Object.DestroyImmediate(otherGo);
+                if (destroyedGo != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(destroyedGo);
+                }
+
+                if (destroyedOtherGo != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(destroyedOtherGo);
+                }
+
+                SetBase(asc, health, 100f);
+            }
         }
 
         // 4초짜리 Duration GE — modifier(health +10)와 부여 태그 하나

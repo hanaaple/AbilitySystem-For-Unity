@@ -527,6 +527,25 @@ namespace Core.AbilitySystem
             return _activeGameplayEffectsContainer.RemoveActiveGameplayEffect(handle, stacksToRemove);
         }
 
+        /// <summary>
+        /// <paramref name="gameplayEffect"/> 에셋으로 걸린 활성 GE에서 스택을 <paramref name="stacksToRemove"/>개씩 뺀다. 0 이하거나 남는 스택이 없으면 GE를 제거한다.
+        /// <paramref name="instigatorAbilitySystemComponent"/>를 주면 그 시전자가 건 것만, null이면 누가 걸었든 고른다.
+        /// </summary>
+        /// <remarks>UE: UAbilitySystemComponent::RemoveActiveGameplayEffectBySourceEffect</remarks>
+        public void RemoveActiveGameplayEffectBySourceEffect(GameplayEffectAsset gameplayEffect, AbilitySystemComponent instigatorAbilitySystemComponent, int stacksToRemove = -1)
+        {
+            if (gameplayEffect == null)
+            {
+                return;
+            }
+
+            var query = new GameplayEffectQuery
+            {
+                CustomMatchDelegate = effect => IsFromSourceEffect(effect, gameplayEffect, instigatorAbilitySystemComponent),
+            };
+            RemoveActiveEffects(query, stacksToRemove);
+        }
+
         /// <summary>활성 GE를 끄거나 켠다(제거하지 않음). 켜고 끄는 중에 GE가 제거됐으면 Invalid를 돌려준다.</summary>
         /// <remarks>UE: UAbilitySystemComponent::SetActiveGameplayEffectInhibit</remarks>
         public ActiveGameplayEffectHandle SetActiveGameplayEffectInhibit(ActiveGameplayEffectHandle activeGameplayEffectHandle, bool inhibit)
@@ -1206,6 +1225,23 @@ namespace Core.AbilitySystem
             int last = list.Count - 1;
             list[index] = list[last];
             list.RemoveAt(last);
+        }
+
+        private static bool IsFromSourceEffect(ActiveGameplayEffect effect, GameplayEffectAsset gameplayEffect, AbilitySystemComponent instigatorAbilitySystemComponent)
+        {
+            GameplayEffectSpec spec = effect.Spec;
+            if (spec.Definition != gameplayEffect)
+            {
+                return false;
+            }
+
+            if (ReferenceEquals(instigatorAbilitySystemComponent, null))
+            {
+                return true;
+            }
+
+            GameplayEffectContextHandle context = spec.Context;
+            return ReferenceEquals(context.GetInstigator(), instigatorAbilitySystemComponent);
         }
 
         /// <summary>파괴 직전에 활성 어빌리티를 모두 취소하고 부여된 어빌리티를 모두 해제한다 — 어빌리티가 취소·해제 콜백에서 정리할 기회를 준다.</summary>
