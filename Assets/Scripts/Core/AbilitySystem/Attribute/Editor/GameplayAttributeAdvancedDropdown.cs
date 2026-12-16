@@ -20,6 +20,11 @@ namespace Core.AbilitySystem.Attribute.Editor
         // 테스트 어셈블리(asmdef 이름 "Test.…")의 Set은 셀프체크용 샘플이라 고를 대상에서 뺀다.
         private const string TestAssemblyPrefix = "Test.";
 
+        // 트리와 검색 결과가 같은 항목 객체를 그려 표시 이름을 따로 줄 공개 API가 없다. 검색 결과에만 Set 이름을 붙이려고 Unity 내부 검색 후보 목록을 바꾼다.
+        // Unity 쪽 이름이 바뀌면 검색 결과가 Set 이름 없이 그려진다 — AttributePickerSelfCheck AP-17이 잡는다.
+        private static readonly FieldInfo DataSourceField = typeof(AdvancedDropdown).GetField("m_DataSource", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo SearchableElementsField = DataSourceField?.FieldType.GetField("m_SearchableElements", BindingFlags.Instance | BindingFlags.NonPublic);
+
         private readonly Action<Type, string> _onSelected;
 
         public GameplayAttributeAdvancedDropdown(Action<Type, string> onSelected, AdvancedDropdownState state) : base(state)
@@ -69,6 +74,7 @@ namespace Core.AbilitySystem.Attribute.Editor
                 }
             }
 
+            SetSearchableItems(root);
             return root;
         }
 
@@ -78,6 +84,42 @@ namespace Core.AbilitySystem.Attribute.Editor
             {
                 _onSelected(attributeItem.SetType, attributeItem.FieldName);
             }
+        }
+
+        // 검색 대상은 Unity 기본과 같이 자식 없는 항목이고, Attribute 항목만 "이름 (Set 이름)"으로 그리는 복제로 바꾼다. 검색 일치는 그대로 Attribute 이름으로만 본다.
+        private void SetSearchableItems(AdvancedDropdownItem root)
+        {
+            object dataSource = DataSourceField?.GetValue(this);
+            if (dataSource == null || SearchableElementsField == null)
+            {
+                return;
+            }
+
+            var searchableItems = new List<AdvancedDropdownItem>();
+            CollectSearchableItems(root, searchableItems);
+            SearchableElementsField.SetValue(dataSource, searchableItems);
+        }
+
+        private static void CollectSearchableItems(AdvancedDropdownItem item, List<AdvancedDropdownItem> searchableItems)
+        {
+            if (!item.children.Any())
+            {
+                searchableItems.Add(item is AttributeItem { SetType: not null } attributeItem ? CreateSearchItem(attributeItem) : item);
+                return;
+            }
+
+            foreach (AdvancedDropdownItem child in item.children)
+            {
+                CollectSearchableItems(child, searchableItems);
+            }
+        }
+
+        private static AttributeItem CreateSearchItem(AttributeItem item)
+        {
+            string label = $"{item.name} ({SubclassAdvancedDropdown.GetMenuItemName(item.SetType)})";
+            var searchItem = new AttributeItem(label, item.SetType, item.FieldName, item.id);
+            searchItem.name = item.name;
+            return searchItem;
         }
 
         private static IEnumerable<Type> GetSelectableSetTypes()
