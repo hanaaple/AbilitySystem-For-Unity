@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
@@ -16,6 +17,14 @@ namespace Core.Common.Editor
 
         // SubclassMenuAttribute를 안 붙인 타입이 들어가는 폴더. 이름을 바꾸면 SubclassMenuAttribute 설명도 맞춘다.
         private const string DefaultFolder = "Default";
+
+        // 검색 후보를 고를 공개 API가 없어 Unity 내부 검색 후보 목록을 미리 채운다(SetSearchableItems).
+        // Unity 쪽 이름이 바뀌면 Unity 기본 검색으로 돌아간다 — AttributePickerSelfCheck AP-17·AP-18이 잡는다.
+        private static readonly FieldInfo DataSourceField = typeof(AdvancedDropdown).GetField("m_DataSource", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo SearchableElementsField = DataSourceField?.FieldType.GetField("m_SearchableElements", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        // AddSeparator가 넣는 Unity 공유 구분선 항목.
+        private static readonly AdvancedDropdownItem SeparatorItem = CreateSeparatorItem();
 
         private readonly string _title;
         private readonly IReadOnlyList<Type> _types;
@@ -92,6 +101,7 @@ namespace Core.Common.Editor
                 root.AddChild(new AdvancedDropdownItem(_emptyMessage) { enabled = false });
             }
 
+            SetSearchableItems(this, root, null);
             return root;
         }
 
@@ -139,6 +149,46 @@ namespace Core.Common.Editor
         public static string GetMenuItemName(Type type)
         {
             return ObjectNames.NicifyVariableName(type.Name);
+        }
+
+        /// <summary><paramref name="dropdown"/>의 검색 후보를 Unity 기본처럼 자식 없는 항목으로 채우되 구분선은 뺀다(Unity 기본은 구분선도 후보에 넣어 검색어가 "SEPARATOR"에 걸리면 결과에 선이 섞인다). <paramref name="toSearchItem"/>이 있으면 후보마다 검색 결과에 그릴 항목으로 바꾼다. BuildRoot에서 만든 루트로 부른다.</summary>
+        public static void SetSearchableItems(AdvancedDropdown dropdown, AdvancedDropdownItem root, Func<AdvancedDropdownItem, AdvancedDropdownItem> toSearchItem)
+        {
+            object dataSource = DataSourceField?.GetValue(dropdown);
+            if (dataSource == null || SearchableElementsField == null)
+            {
+                return;
+            }
+
+            var searchableItems = new List<AdvancedDropdownItem>();
+            CollectSearchableItems(root, toSearchItem, searchableItems);
+            SearchableElementsField.SetValue(dataSource, searchableItems);
+        }
+
+        private static void CollectSearchableItems(AdvancedDropdownItem item, Func<AdvancedDropdownItem, AdvancedDropdownItem> toSearchItem, List<AdvancedDropdownItem> searchableItems)
+        {
+            if (ReferenceEquals(item, SeparatorItem))
+            {
+                return;
+            }
+
+            if (!item.children.Any())
+            {
+                searchableItems.Add(toSearchItem != null ? toSearchItem(item) : item);
+                return;
+            }
+
+            foreach (AdvancedDropdownItem child in item.children)
+            {
+                CollectSearchableItems(child, toSearchItem, searchableItems);
+            }
+        }
+
+        private static AdvancedDropdownItem CreateSeparatorItem()
+        {
+            var probe = new AdvancedDropdownItem(string.Empty);
+            probe.AddSeparator();
+            return probe.children.First();
         }
 
         private static string[] GetMenuFolders(Type type)

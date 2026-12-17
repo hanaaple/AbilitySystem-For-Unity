@@ -17,7 +17,7 @@ using Object = UnityEngine.Object;
 namespace Test.Editor
 {
     // 클릭 한 번으로 어트리뷰트 트리 선택기·서브클래스 팝업·SerializeReference 선택기의 트리 구성·선택·저장을 검증하는 에디터 전용 셀프체크.
-    // AP-1~7: 어트리뷰트 팝업 트리·후보 Set·선택 콜백 / AP-17: 어트리뷰트 팝업 검색 결과 표시 / AP-8~10: 드로어 저장·Undo·표시 문자열 / AP-13: 서브클래스 팝업 트리 / AP-14~16: SerializeReference 교체·None
+    // AP-1~7: 어트리뷰트 팝업 트리·후보 Set·선택 콜백 / AP-17: 어트리뷰트 팝업 검색 결과 표시·구분선 없음 / AP-8~10: 드로어 저장·Undo·표시 문자열 / AP-13: 서브클래스 팝업 트리 / AP-18: 서브클래스 팝업 검색 / AP-14~16: SerializeReference 교체·None
     // 팝업·드로어 내부가 Core.Editor의 internal·private이라 리플렉션으로 부른다. 팝업 창은 열지 않고 BuildRoot·ItemSelected만 부른다.
     public static class AttributePickerSelfCheck
     {
@@ -27,8 +27,13 @@ namespace Test.Editor
         private const string TestAssemblyPrefix = "Test.";
         private const string DefaultFolder = "Default";
 
+        // Unity 구분선 항목 이름은 "SEPARATOR"다. 그 글자 하나와 이름 전체로 검색해 구분선이 결과에 섞이는지 본다.
+        private const string SeparatorLetterSearch = "a";
+
         private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         private const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+
+        private static readonly string[] SeparatorSearches = { SeparatorLetterSearch, "separator" };
 
         [MenuItem("Tools/Ability System/Run Attribute Picker Self-Check")]
         public static void Run()
@@ -56,6 +61,7 @@ namespace Test.Editor
                 RunAttributeSearchChecks(Check);
                 RunDrawerChecks(Check);
                 RunSubclassDropdownChecks(Check);
+                RunSubclassSearchChecks(Check);
                 RunSerializeReferenceChecks(Check);
             }
             catch (Exception e)
@@ -169,27 +175,13 @@ namespace Test.Editor
         }
 
         // ── AP-17. 어트리뷰트 팝업 검색 결과 표시 ──
-        // 창은 열지 않고 AdvancedDropdown.Show가 창 전에 하는 준비(CallbackDataSource 생성 → ReloadData)를 따라 한 뒤, 창이 검색어 입력 때 부르는 RebuildSearch를 부른다.
         private static void RunAttributeSearchChecks(Action<string, bool> check)
         {
             Type dropdownType = RequireType(AttributeDropdownTypeName);
             var selections = new List<(Type SetType, string FieldName)>();
             Action<Type, string> onSelected = (setType, fieldName) => selections.Add((setType, fieldName));
             var dropdown = (AdvancedDropdown)Activator.CreateInstance(dropdownType, onSelected, new AdvancedDropdownState());
-
-            Type dataSourceType = typeof(AdvancedDropdown).Assembly.GetType(CallbackDataSourceTypeName, true);
-            var buildRoot = (Func<AdvancedDropdownItem>)Delegate.CreateDelegate(typeof(Func<AdvancedDropdownItem>), dropdown, dropdownType.GetMethod("BuildRoot", Instance));
-            object dataSource = Activator.CreateInstance(dataSourceType, Instance, null, new object[] { buildRoot }, null);
-            typeof(AdvancedDropdown).GetField("m_DataSource", Instance).SetValue(dropdown, dataSource);
-            Invoke(dataSource, "ReloadData");
-            var mainTree = (AdvancedDropdownItem)GetProperty(dataSource, "mainTree");
-
-            List<AdvancedDropdownItem> Search(string searchString)
-            {
-                Invoke(dataSource, "RebuildSearch", searchString, mainTree);
-                var searchTree = (AdvancedDropdownItem)GetProperty(dataSource, "searchTree");
-                return searchTree.children.ToList();
-            }
+            Func<string, List<AdvancedDropdownItem>> search = PrepareSearch(dropdown, out AdvancedDropdownItem mainTree);
 
             List<AdvancedDropdownItem> treeItems = CollectAttributeItems(mainTree).Where(item => GetItemSetType(item) != null).ToList();
             var labelMismatches = new List<string>();
@@ -199,7 +191,7 @@ namespace Test.Editor
                 Type setType = GetItemSetType(treeItem);
                 string fieldName = GetItemFieldName(treeItem);
                 string expected = $"{treeItem.name} ({ObjectNames.NicifyVariableName(setType.Name)})";
-                List<AdvancedDropdownItem> results = Search(treeItem.name).Where(item => IsAttributeItem(item) && GetItemSetType(item) == setType && GetItemFieldName(item) == fieldName).ToList();
+                List<AdvancedDropdownItem> results = search(treeItem.name).Where(item => IsAttributeItem(item) && GetItemSetType(item) == setType && GetItemFieldName(item) == fieldName).ToList();
                 string label = results.Count == 1 ? GetDisplayName(results[0]) : null;
                 if (results.Count != 1 || label != expected || results[0].name != treeItem.name || results[0].id != treeItem.id)
                 {
@@ -214,13 +206,13 @@ namespace Test.Editor
             string[] longTreeLabels = treeItems.Where(item => GetDisplayName(item) != item.name).Select(item => GetDisplayName(item)).ToArray();
             check($"AP-17b 검색 뒤에도 트리 항목 표시는 Attribute 이름만 (다른 표시 [{string.Join(", ", longTreeLabels)}])", longTreeLabels.Length == 0);
 
-            List<AdvancedDropdownItem> noneResults = Search("None").Where(IsAttributeItem).ToList();
+            List<AdvancedDropdownItem> noneResults = search("None").Where(IsAttributeItem).ToList();
             bool noneOk = noneResults.Any(item => GetItemSetType(item) == null && GetDisplayName(item) == "None");
             check($"AP-17c \"None\" 검색 → None 항목은 Set 이름 없이 \"None\" ([{string.Join(", ", noneResults.Select(GetDisplayName))}])", noneOk);
 
             Type firstSet = treeItems.Count > 0 ? GetItemSetType(treeItems[0]) : null;
             string setSearch = firstSet != null ? ObjectNames.NicifyVariableName(firstSet.Name) : string.Empty;
-            List<AdvancedDropdownItem> setNameResults = firstSet != null ? Search(setSearch).Where(IsAttributeItem).ToList() : new List<AdvancedDropdownItem>();
+            List<AdvancedDropdownItem> setNameResults = firstSet != null ? search(setSearch).Where(IsAttributeItem).ToList() : new List<AdvancedDropdownItem>();
             check($"AP-17d Set 이름(\"{setSearch}\")으로 검색 → Attribute 항목 안 걸림(일치는 Attribute 이름만) (걸린 항목 [{string.Join(", ", setNameResults.Select(GetDisplayName))}])", firstSet != null && setNameResults.Count == 0);
 
             selections.Clear();
@@ -231,6 +223,10 @@ namespace Test.Editor
 
             bool selectedOk = sampleResult != null && selections.Count == 1 && selections[0].SetType == GetItemSetType(sampleResult) && selections[0].FieldName == GetItemFieldName(sampleResult);
             check($"AP-17e 검색 결과 항목 ItemSelected → (Set, 필드) ({(sampleResult != null ? GetDisplayName(sampleResult) : "결과 없음")} → 콜백 {selections.Count}회)", selectedOk);
+
+            int resultCount = search(SeparatorLetterSearch).Count;
+            string[] separatorHits = SeparatorSearches.Where(searchString => search(searchString).Any(IsSeparator)).ToArray();
+            check($"AP-17f 구분선 이름(\"SEPARATOR\") 글자로 검색 → 결과에 구분선 없음 (\"{SeparatorLetterSearch}\" 결과 {resultCount}개, 구분선이 섞인 검색어 [{string.Join(", ", separatorHits)}])", resultCount > 0 && separatorHits.Length == 0);
         }
 
         // ── AP-8~10. 드로어 저장·Undo·표시 문자열 ──
@@ -301,6 +297,28 @@ namespace Test.Editor
                 List<string> expected = BuildLegacySubclassPaths(types);
                 check($"AP-13 {baseType.Name} 팝업 트리 = 변경 전 알고리즘 (후보 {types.Count}, 경로 {actual.Count}/{expected.Count})", types.Count > 0 && actual.SequenceEqual(expected));
             }
+        }
+
+        // ── AP-18. 서브클래스 팝업 검색 — 구분선 없음, 항목은 그대로 걸림 ──
+        private static void RunSubclassSearchChecks(Action<string, bool> check)
+        {
+            Type dropdownType = RequireType(SubclassDropdownTypeName);
+            IReadOnlyList<Type> types = EditorTypeUtility.GetConcreteSubclasses(typeof(GameplayEffectComponent));
+            Action<Type> onSelected = _ => { };
+            Action onNewScript = () => { };
+            var dropdown = (AdvancedDropdown)Activator.CreateInstance(dropdownType, "Gameplay Effect Component", types, true, onSelected, onNewScript, null, new AdvancedDropdownState());
+            Func<string, List<AdvancedDropdownItem>> search = PrepareSearch(dropdown, out AdvancedDropdownItem mainTree);
+
+            int separatorCount = mainTree.children.Count(IsSeparator);
+            int resultCount = search(SeparatorLetterSearch).Count;
+            string[] separatorHits = SeparatorSearches.Where(searchString => search(searchString).Any(IsSeparator)).ToArray();
+            check($"AP-18a 구분선 {separatorCount}개(None 아래·New Script 위)인 팝업을 구분선 이름 글자로 검색 → 결과에 구분선 없음 (\"{SeparatorLetterSearch}\" 결과 {resultCount}개, 구분선이 섞인 검색어 [{string.Join(", ", separatorHits)}])", separatorCount == 2 && resultCount > 0 && separatorHits.Length == 0);
+
+            string typeName = types.Count > 0 ? ObjectNames.NicifyVariableName(types[0].Name) : null;
+            bool typeFound = typeName != null && search(typeName).Any(item => item.name == typeName && GetField(item, "Type") as Type == types[0]);
+            bool noneFound = search("None").Any(item => item.name == "None");
+            bool newScriptFound = search("New Script").Any(item => item.name == "New Script...");
+            check($"AP-18b 검색으로 타입 항목({typeName})·None·New Script... 가 걸림 (타입 {typeFound}, None {noneFound}, New Script {newScriptFound})", typeFound && noneFound && newScriptFound);
         }
 
         // ── AP-14~16. SerializeReference 교체·None ──
@@ -478,6 +496,25 @@ namespace Test.Editor
         {
             var menu = (SubclassMenuAttribute)Attribute.GetCustomAttribute(type, typeof(SubclassMenuAttribute), false);
             return menu != null ? (menu.Path ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries) : new[] { DefaultFolder };
+        }
+
+        // 창은 열지 않고 AdvancedDropdown.Show가 창 전에 하는 준비(CallbackDataSource 생성 → ReloadData)를 따라 한 뒤, 창이 검색어 입력 때 부르는 RebuildSearch로 검색한다.
+        private static Func<string, List<AdvancedDropdownItem>> PrepareSearch(AdvancedDropdown dropdown, out AdvancedDropdownItem mainTree)
+        {
+            Type dataSourceType = typeof(AdvancedDropdown).Assembly.GetType(CallbackDataSourceTypeName, true);
+            var buildRoot = (Func<AdvancedDropdownItem>)Delegate.CreateDelegate(typeof(Func<AdvancedDropdownItem>), dropdown, dropdown.GetType().GetMethod("BuildRoot", Instance));
+            object dataSource = Activator.CreateInstance(dataSourceType, Instance, null, new object[] { buildRoot }, null);
+            typeof(AdvancedDropdown).GetField("m_DataSource", Instance).SetValue(dropdown, dataSource);
+            Invoke(dataSource, "ReloadData");
+            var tree = (AdvancedDropdownItem)GetProperty(dataSource, "mainTree");
+            mainTree = tree;
+
+            return searchString =>
+            {
+                Invoke(dataSource, "RebuildSearch", searchString, tree);
+                var searchTree = (AdvancedDropdownItem)GetProperty(dataSource, "searchTree");
+                return searchTree.children.ToList();
+            };
         }
 
         // AdvancedDropdownItem.IsSeparator는 internal이다
