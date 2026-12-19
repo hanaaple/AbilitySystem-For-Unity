@@ -61,6 +61,7 @@ namespace Test.Editor
                 RunAttributeDropdownChecks(Check);
                 RunAttributeSearchChecks(Check);
                 RunDrawerChecks(Check);
+                RunMixedValueChecks(Check);
                 RunSubclassDropdownChecks(Check);
                 RunSubclassSearchChecks(Check);
                 RunSerializeReferenceChecks(Check);
@@ -303,6 +304,59 @@ namespace Test.Editor
                 Undo.ClearUndo(effect);
                 Object.DestroyImmediate(effect);
             }
+        }
+
+        // ── AP-10h·10i. 여러 오브젝트를 함께 편집할 때 표시·저장 ──
+        private static void RunMixedValueChecks(Action<string, bool> check)
+        {
+            const string attributePath = "_modifiers.Array.data[0]._attribute";
+            GameplayEffectAsset[] effects = { CreateEffectWithAttribute(typeof(CharacterAttributeSet), "Health"), CreateEffectWithAttribute(typeof(CharacterAttributeSet), "Attack"), CreateEffectWithAttribute(typeof(CharacterAttributeSet), "Health"), CreateEffectWithAttribute(typeof(TestAttributeSet), "Health") };
+            try
+            {
+                (string Display, Type ScriptType) GetDisplay(params Object[] targets)
+                {
+                    using var so = new SerializedObject(targets);
+                    return ((string, Type))InvokeStatic(typeof(GameplayAttributeDrawer), "GetDisplay", so.FindProperty(attributePath));
+                }
+
+                (string Display, Type ScriptType) fieldDiffers = GetDisplay(effects[0], effects[1]);
+                (string Display, Type ScriptType) setDiffers = GetDisplay(effects[0], effects[3]);
+                (string Display, Type ScriptType) same = GetDisplay(effects[0], effects[2]);
+                (string Display, Type ScriptType) single = GetDisplay(effects[1]);
+                bool mixedOk = fieldDiffers.Display == "—" && fieldDiffers.ScriptType == null && setDiffers.Display == "—" && setDiffers.ScriptType == null;
+                bool sameOk = same.Display == "CharacterAttributeSet.Health" && same.ScriptType == typeof(CharacterAttributeSet) && single.Display == "CharacterAttributeSet.Attack" && single.ScriptType == typeof(CharacterAttributeSet);
+                check($"AP-10h 여러 오브젝트 — 필드·Set이 다르면 \"—\"(아이콘 없음), 같으면·하나면 평소 표기 (필드 다름 {fieldDiffers.Display}/{fieldDiffers.ScriptType?.Name ?? "null"}, Set 다름 {setDiffers.Display}/{setDiffers.ScriptType?.Name ?? "null"}, 같음 {same.Display}, 하나 {single.Display})", mixedOk && sameOk);
+
+                using (var so = new SerializedObject(new Object[] { effects[0], effects[1], effects[3] }))
+                {
+                    InvokeStatic(typeof(GameplayAttributeDrawer), "Assign", so, attributePath, typeof(CharacterAttributeSet), "Speed");
+                }
+
+                GameplayAttribute[] targets = { effects[0].Modifiers[0].Attribute, effects[1].Modifiers[0].Attribute, effects[3].Modifiers[0].Attribute };
+                GameplayAttribute outside = effects[2].Modifiers[0].Attribute;
+                bool writtenOk = targets.All(attribute => attribute.ToAttributeHandle().Equals(CharacterAttributeSet.SpeedAttribute));
+                bool untouched = outside.ToAttributeHandle().Equals(CharacterAttributeSet.HealthAttribute);
+                check($"AP-10i 여러 오브젝트에 Assign(Character, Speed) → 대상 모두에 저장, 대상 아닌 것은 그대로 ([{string.Join(", ", targets.Select(attribute => attribute.FieldName))}], 대상 밖 {outside.FieldName})", writtenOk && untouched);
+            }
+            finally
+            {
+                foreach (GameplayEffectAsset effect in effects)
+                {
+                    Undo.ClearUndo(effect);
+                    Object.DestroyImmediate(effect);
+                }
+            }
+        }
+
+        private static GameplayEffectAsset CreateEffectWithAttribute(Type setType, string fieldName)
+        {
+            var effect = ScriptableObject.CreateInstance<GameplayEffectAsset>();
+            var so = new SerializedObject(effect);
+            so.FindProperty("_modifiers").arraySize = 1;
+            so.FindProperty("_modifiers.Array.data[0]._attribute._attributeSetTypeName").stringValue = setType.AssemblyQualifiedName;
+            so.FindProperty("_modifiers.Array.data[0]._attribute._fieldName").stringValue = fieldName;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return effect;
         }
 
         // ── AP-13. 서브클래스 팝업 트리 — 변경 전 알고리즘과 같은지 ──

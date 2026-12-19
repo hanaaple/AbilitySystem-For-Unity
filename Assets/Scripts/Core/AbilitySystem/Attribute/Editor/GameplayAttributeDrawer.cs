@@ -16,6 +16,7 @@ namespace Core.AbilitySystem.Attribute.Editor
     {
         private const string AttributeSetTypeNameName = "_attributeSetTypeName";
         private const string FieldNameName = "_fieldName";
+        private const string MixedValueLabel = "—";
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
         {
@@ -24,18 +25,29 @@ namespace Core.AbilitySystem.Attribute.Editor
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
-            SerializedProperty typeName = property.FindPropertyRelative(AttributeSetTypeNameName);
-            SerializedProperty fieldName = property.FindPropertyRelative(FieldNameName);
-
             label = EditorGUI.BeginProperty(position, label, property);
             Rect fieldRect = EditorGUI.PrefixLabel(position, label);
-            Type setType = SubclassTypeUtility.Resolve(typeName.stringValue);
-            if (SubclassPickerField.DrawWithDisplay(fieldRect, GetScriptType(setType, fieldName.stringValue), GetDisplayLabel(typeName.stringValue, setType, fieldName.stringValue), out Rect popupRect))
+            (string display, Type scriptType) = GetDisplay(property);
+            if (SubclassPickerField.DrawWithDisplay(fieldRect, scriptType, display, out Rect popupRect))
             {
                 ShowDropdown(popupRect, property);
             }
 
             EditorGUI.EndProperty();
+        }
+
+        /// <summary>칸에 보일 글과 아이콘·ping 대상 스크립트 타입. 여러 오브젝트의 값이 다르면 Unity 관례대로 "—"를 아이콘 없이 보인다.</summary>
+        internal static (string Display, Type ScriptType) GetDisplay(SerializedProperty property)
+        {
+            SerializedProperty typeName = property.FindPropertyRelative(AttributeSetTypeNameName);
+            SerializedProperty fieldName = property.FindPropertyRelative(FieldNameName);
+            if (typeName.hasMultipleDifferentValues || fieldName.hasMultipleDifferentValues)
+            {
+                return (MixedValueLabel, null);
+            }
+
+            Type setType = SubclassTypeUtility.Resolve(typeName.stringValue);
+            return (GetDisplayLabel(typeName.stringValue, setType, fieldName.stringValue), GetScriptType(setType, fieldName.stringValue));
         }
 
         /// <summary>"Set.Attribute" 표기. 비었으면 None, Set·필드를 못 찾으면 그 사실을 붙인다. GE 요약 줄도 같은 표기를 쓴다.</summary>
