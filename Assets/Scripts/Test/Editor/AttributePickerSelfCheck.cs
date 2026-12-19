@@ -275,7 +275,7 @@ namespace Test.Editor
                 check($"AP-10c Set 해석 실패 → \"(알 수 없는 Attribute Set).Health\" ({c})", c == "(알 수 없는 Attribute Set).Health");
                 check($"AP-10d 필드 빈칸 → \"CharacterAttributeSet.(Attribute 미지정)\" ({d})", d == "CharacterAttributeSet.(Attribute 미지정)");
                 string e = Label(healthAqn, "Bogus");
-                check($"AP-10e Set에 없는 필드 'Bogus' → \"CharacterAttributeSet.Bogus (없는 Attribute)\" ({e})", e == "CharacterAttributeSet.Bogus (없는 Attribute)");
+                check($"AP-10e Set에 없는 필드 'Bogus' → \"CharacterAttributeSet.Bogus (Missing)\" ({e})", e == "CharacterAttributeSet.Bogus (Missing)");
 
                 (string TypeName, string FieldName)[] labelInputs =
                 {

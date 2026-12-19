@@ -50,7 +50,7 @@ namespace Core.AbilitySystem.Attribute.Editor
             return $"{setLabel}.{GetFieldLabel(setType, fieldName)}";
         }
 
-        /// <summary>Attribute 부분만의 표기. 필드가 비었으면 "(Attribute 미지정)", Set에 없으면 "이름 (없는 Attribute)".</summary>
+        /// <summary>Attribute 부분만의 표기. 필드가 비었으면 "(Attribute 미지정)", Set에 없으면 "이름 (Missing)".</summary>
         internal static string GetFieldLabel(Type setType, string fieldName)
         {
             if (string.IsNullOrEmpty(fieldName))
@@ -58,7 +58,7 @@ namespace Core.AbilitySystem.Attribute.Editor
                 return "(Attribute 미지정)";
             }
 
-            return IsMissingField(setType, fieldName) ? $"{fieldName} (없는 Attribute)" : fieldName;
+            return IsMissingField(setType, fieldName) ? $"{fieldName} (Missing)" : fieldName;
         }
 
         // Set에 없는 필드는 None·Set 해석 실패처럼 아이콘·ping 없이 흐리게 그린다.
