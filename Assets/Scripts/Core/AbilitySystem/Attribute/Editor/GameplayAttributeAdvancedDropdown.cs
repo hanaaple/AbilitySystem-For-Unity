@@ -28,17 +28,16 @@ namespace Core.AbilitySystem.Attribute.Editor
             minimumSize = new Vector2(SubclassAdvancedDropdown.MinWidth, SubclassAdvancedDropdown.MinHeight);
         }
 
-        // 기본 id(0)는 "미선택"처럼 취급돼 콜백에서 누락되므로 id는 1부터 부여하고, 선택 결과는 항목에 직접 담는다.
+        // 선택 결과(Set, 필드)를 항목에 직접 담는다. SetType == null 이면 None(선택 해제).
         private sealed class AttributeItem : AdvancedDropdownItem
         {
             public readonly Type SetType;
             public readonly string FieldName;
 
-            public AttributeItem(string name, Type setType, string fieldName, int itemId) : base(name)
+            public AttributeItem(string name, Type setType, string fieldName) : base(name)
             {
                 SetType = setType;
                 FieldName = fieldName;
-                id = itemId;
             }
         }
 
@@ -46,8 +45,7 @@ namespace Core.AbilitySystem.Attribute.Editor
         {
             var root = new AdvancedDropdownItem(Title);
 
-            int id = 1;
-            root.AddChild(new AttributeItem("None", null, null, id++));
+            root.AddChild(new AttributeItem("None", null, null));
             root.AddSeparator();
 
             var folders = new Dictionary<string, AdvancedDropdownItem>();
@@ -65,7 +63,7 @@ namespace Core.AbilitySystem.Attribute.Editor
 
                 foreach (FieldInfo field in fields)
                 {
-                    setItem.AddChild(new AttributeItem(ObjectNames.NicifyVariableName(field.Name), setType, field.Name, id++));
+                    setItem.AddChild(new AttributeItem(ObjectNames.NicifyVariableName(field.Name), setType, field.Name));
                 }
             }
 
@@ -82,7 +80,7 @@ namespace Core.AbilitySystem.Attribute.Editor
         }
 
         // 트리와 검색 결과가 같은 항목 객체를 그려 표시 이름을 따로 줄 공개 API가 없다. 검색 결과에만 Set 이름을 붙이려고 Attribute 항목을 "이름 (Set 이름)"으로 그리는 복제로 바꾼다.
-        // 검색 일치용 이름은 그대로 Attribute 이름이라 Set 이름으로는 안 걸린다.
+        // 검색 일치용 이름은 그대로 Attribute 이름이라 Set 이름으로는 안 걸리고, id도 트리 항목 것을 이어받아 Unity가 같은 항목으로 선택을 기억한다.
         private static AdvancedDropdownItem CreateSearchItem(AdvancedDropdownItem item)
         {
             if (item is not AttributeItem { SetType: not null } attributeItem)
@@ -91,8 +89,9 @@ namespace Core.AbilitySystem.Attribute.Editor
             }
 
             string label = $"{attributeItem.name} ({SubclassAdvancedDropdown.GetMenuItemName(attributeItem.SetType)})";
-            var searchItem = new AttributeItem(label, attributeItem.SetType, attributeItem.FieldName, attributeItem.id);
+            var searchItem = new AttributeItem(label, attributeItem.SetType, attributeItem.FieldName);
             searchItem.name = attributeItem.name;
+            searchItem.id = attributeItem.id;
             return searchItem;
         }
 

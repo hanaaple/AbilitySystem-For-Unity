@@ -48,25 +48,22 @@ namespace Core.Common.Editor
             minimumSize = new Vector2(MinWidth, MinHeight);
         }
 
-        // 선택 결과(타입)를 항목에 직접 담는다. id 매핑에 의존하면 기본 id(0)가 "미선택"처럼 취급돼 None이 콜백에서 누락되므로,
-        // 타입을 필드로 들고 id는 1부터 부여한다. Type == null 이면 None(선택 해제).
+        // 선택 결과(타입)를 항목에 직접 담는다. Type == null 이면 None(선택 해제).
         private sealed class TypeItem : AdvancedDropdownItem
         {
             public readonly Type Type;
 
-            public TypeItem(string name, Type type, int itemId) : base(name)
+            public TypeItem(string name, Type type) : base(name)
             {
                 Type = type;
-                id = itemId;
             }
         }
 
         // "New Script..." 전용 마커 항목. 타입 선택이 아니라 새 스크립트 생성 흐름으로 분기시킨다.
         private sealed class NewScriptItem : AdvancedDropdownItem
         {
-            public NewScriptItem(string name, int itemId) : base(name)
+            public NewScriptItem(string name) : base(name)
             {
-                id = itemId;
             }
         }
 
@@ -74,11 +71,9 @@ namespace Core.Common.Editor
         {
             var root = new AdvancedDropdownItem(_title);
 
-            int id = 1;
-
             if (_includeNone)
             {
-                root.AddChild(new TypeItem("None", null, id++));
+                root.AddChild(new TypeItem("None", null));
                 root.AddSeparator();
             }
 
@@ -86,13 +81,13 @@ namespace Core.Common.Editor
             foreach (Type type in OrderByMenuPath(_types))
             {
                 AdvancedDropdownItem parent = GetOrAddMenuFolder(root, type, folders);
-                parent.AddChild(new TypeItem(GetMenuItemName(type), type, id++));
+                parent.AddChild(new TypeItem(GetMenuItemName(type), type));
             }
 
             if (_onNewScript != null)
             {
                 root.AddSeparator();
-                root.AddChild(new NewScriptItem("New Script...", id++));
+                root.AddChild(new NewScriptItem("New Script..."));
             }
 
             // 고를 수 있는 항목(None·타입·New Script)이 하나도 없으면 안내를 비활성으로 보여준다.
