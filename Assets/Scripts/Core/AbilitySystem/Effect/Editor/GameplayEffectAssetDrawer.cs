@@ -759,14 +759,9 @@ namespace Core.AbilitySystem.Effect.Editor
             }
         }
 
-        // 예: "CharacterAttributeSet.Health". 비었거나 못 찾으면 그 사실을 표시한다.
+        // 예: "CharacterAttributeSet.Health". 필드 칸과 같은 표기 — 비었으면 None, 못 찾으면 그 사실을 표시한다.
         private static string GetAttributeLabel(string attributeSetTypeName, string fieldName)
         {
-            if (string.IsNullOrEmpty(attributeSetTypeName))
-            {
-                return "(Attribute Set 미지정)";
-            }
-
             return GameplayAttributeDrawer.GetDisplayLabel(attributeSetTypeName, SubclassTypeUtility.Resolve(attributeSetTypeName), fieldName);
         }
 

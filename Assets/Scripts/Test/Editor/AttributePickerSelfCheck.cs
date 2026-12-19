@@ -6,6 +6,7 @@ using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Attribute;
 using Core.AbilitySystem.Attribute.Editor;
 using Core.AbilitySystem.Effect;
+using Core.AbilitySystem.Effect.Editor;
 using Core.Common;
 using Core.Common.Editor;
 using Game.Character;
@@ -275,6 +276,17 @@ namespace Test.Editor
                 check($"AP-10d 필드 빈칸 → \"CharacterAttributeSet.(Attribute 미지정)\" ({d})", d == "CharacterAttributeSet.(Attribute 미지정)");
                 string e = Label(healthAqn, "Bogus");
                 check($"AP-10e Set에 없는 필드 'Bogus' → \"CharacterAttributeSet.Bogus (없는 Attribute)\" ({e})", e == "CharacterAttributeSet.Bogus (없는 Attribute)");
+
+                (string TypeName, string FieldName)[] labelInputs =
+                {
+                    (string.Empty, string.Empty), (healthAqn, "Health"), ("No.Such.Set, NoSuchAssembly", "Health"), (healthAqn, string.Empty), (healthAqn, "Bogus"),
+                };
+                string[] headerMismatches = labelInputs
+                    .Select(input => (Field: Label(input.TypeName, input.FieldName), Header: (string)InvokeStatic(typeof(GameplayEffectAssetDrawer), "GetAttributeLabel", input.TypeName, input.FieldName)))
+                    .Where(pair => pair.Field != pair.Header)
+                    .Select(pair => $"{pair.Field} ≠ {pair.Header}")
+                    .ToArray();
+                check($"AP-10g GE modifier 머리줄 Attribute 표기 = 필드 칸 표기(빈칸 None 포함, 입력 {labelInputs.Length}개) (어긋남 [{string.Join(", ", headerMismatches)}])", headerMismatches.Length == 0);
 
                 Type ScriptType(string fieldName)
                 {
