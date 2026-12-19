@@ -273,7 +273,18 @@ namespace Test.Editor
                 check($"AP-10b 정상 → \"CharacterAttributeSet.Health\" ({b})", b == "CharacterAttributeSet.Health");
                 check($"AP-10c Set 해석 실패 → \"(알 수 없는 Attribute Set).Health\" ({c})", c == "(알 수 없는 Attribute Set).Health");
                 check($"AP-10d 필드 빈칸 → \"CharacterAttributeSet.(Attribute 미지정)\" ({d})", d == "CharacterAttributeSet.(Attribute 미지정)");
-                Debug.Log($"[AttributePicker HOLD] AP-10e Set에 없는 필드 'Bogus' → 표시 \"{Label(healthAqn, "Bogus")}\"");
+                string e = Label(healthAqn, "Bogus");
+                check($"AP-10e Set에 없는 필드 'Bogus' → \"CharacterAttributeSet.Bogus (없는 Attribute)\" ({e})", e == "CharacterAttributeSet.Bogus (없는 Attribute)");
+
+                Type ScriptType(string fieldName)
+                {
+                    return (Type)InvokeStatic(typeof(GameplayAttributeDrawer), "GetScriptType", typeof(CharacterAttributeSet), fieldName);
+                }
+
+                Type missingScript = ScriptType("Bogus");
+                Type normalScript = ScriptType("Health");
+                Type emptyScript = ScriptType(string.Empty);
+                check($"AP-10f 아이콘·ping 대상 — 없는 필드는 null(흐리게), 정상·필드 빈칸은 Set 타입 (없음 {missingScript?.Name ?? "null"}, 정상 {normalScript?.Name ?? "null"}, 빈칸 {emptyScript?.Name ?? "null"})", missingScript == null && normalScript == typeof(CharacterAttributeSet) && emptyScript == typeof(CharacterAttributeSet));
             }
             finally
             {

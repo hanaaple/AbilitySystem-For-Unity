@@ -1,4 +1,6 @@
+using Core.AbilitySystem.Attribute.Editor;
 using Core.AbilitySystem.Editor;
+using Core.Common;
 using Core.Common.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -15,6 +17,7 @@ namespace Core.AbilitySystem.Effect.Editor
         // attribute(GameplayAttribute)는 그 전용 드로어가 선택 버튼 한 줄로 그린다.
         private const string CaptureSourceName = "_backingAttribute._captureSource";
         private const string AttributeName = "_backingAttribute._attribute";
+        private const string AttributeSetTypeName = "_backingAttribute._attribute._attributeSetTypeName";
         private const string AttributeFieldName = "_backingAttribute._attribute._fieldName";
         private const string SnapshotName = "_backingAttribute._snapshot";
         private const string CaptureValueTypeName = "_captureValueType";
@@ -36,11 +39,12 @@ namespace Core.AbilitySystem.Effect.Editor
         public static string GetSummary(SerializedProperty property)
         {
             SerializedProperty captureSource = property.FindPropertyRelative(CaptureSourceName);
+            SerializedProperty setTypeName = property.FindPropertyRelative(AttributeSetTypeName);
             SerializedProperty fieldName = property.FindPropertyRelative(AttributeFieldName);
             SerializedProperty coefficient = property.FindPropertyRelative(CoefficientName);
 
             string sourceLabel = captureSource.enumDisplayNames[captureSource.enumValueIndex];
-            string fieldLabel = string.IsNullOrEmpty(fieldName.stringValue) ? "(Attribute 미지정)" : fieldName.stringValue;
+            string fieldLabel = GameplayAttributeDrawer.GetFieldLabel(SubclassTypeUtility.Resolve(setTypeName.stringValue), fieldName.stringValue);
             return $"{sourceLabel} {fieldLabel} × {ScalableFloatDrawer.GetSummary(coefficient)}";
         }
 

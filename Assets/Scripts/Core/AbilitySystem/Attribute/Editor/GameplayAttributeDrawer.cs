@@ -30,7 +30,7 @@ namespace Core.AbilitySystem.Attribute.Editor
             label = EditorGUI.BeginProperty(position, label, property);
             Rect fieldRect = EditorGUI.PrefixLabel(position, label);
             Type setType = SubclassTypeUtility.Resolve(typeName.stringValue);
-            if (SubclassPickerField.DrawWithDisplay(fieldRect, setType, GetDisplayLabel(typeName.stringValue, setType, fieldName.stringValue), out Rect popupRect))
+            if (SubclassPickerField.DrawWithDisplay(fieldRect, GetScriptType(setType, fieldName.stringValue), GetDisplayLabel(typeName.stringValue, setType, fieldName.stringValue), out Rect popupRect))
             {
                 ShowDropdown(popupRect, property);
             }
@@ -38,7 +38,8 @@ namespace Core.AbilitySystem.Attribute.Editor
             EditorGUI.EndProperty();
         }
 
-        private static string GetDisplayLabel(string attributeSetTypeName, Type setType, string fieldName)
+        /// <summary>"Set.Attribute" 표기. 비었으면 None, Set·필드를 못 찾으면 그 사실을 붙인다. GE 요약 줄도 같은 표기를 쓴다.</summary>
+        internal static string GetDisplayLabel(string attributeSetTypeName, Type setType, string fieldName)
         {
             if (string.IsNullOrEmpty(attributeSetTypeName))
             {
@@ -46,8 +47,29 @@ namespace Core.AbilitySystem.Attribute.Editor
             }
 
             string setLabel = setType != null ? setType.Name : "(알 수 없는 Attribute Set)";
-            string fieldLabel = string.IsNullOrEmpty(fieldName) ? "(Attribute 미지정)" : fieldName;
-            return $"{setLabel}.{fieldLabel}";
+            return $"{setLabel}.{GetFieldLabel(setType, fieldName)}";
+        }
+
+        /// <summary>Attribute 부분만의 표기. 필드가 비었으면 "(Attribute 미지정)", Set에 없으면 "이름 (없는 Attribute)".</summary>
+        internal static string GetFieldLabel(Type setType, string fieldName)
+        {
+            if (string.IsNullOrEmpty(fieldName))
+            {
+                return "(Attribute 미지정)";
+            }
+
+            return IsMissingField(setType, fieldName) ? $"{fieldName} (없는 Attribute)" : fieldName;
+        }
+
+        // Set에 없는 필드는 None·Set 해석 실패처럼 아이콘·ping 없이 흐리게 그린다.
+        private static Type GetScriptType(Type setType, string fieldName)
+        {
+            return IsMissingField(setType, fieldName) ? null : setType;
+        }
+
+        private static bool IsMissingField(Type setType, string fieldName)
+        {
+            return setType != null && !string.IsNullOrEmpty(fieldName) && !GameplayAttributeHandle.TryCreate(setType, fieldName, out _);
         }
 
         private static void ShowDropdown(Rect rect, SerializedProperty property)

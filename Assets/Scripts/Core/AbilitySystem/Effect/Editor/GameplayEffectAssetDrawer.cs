@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.AbilitySystem.Attribute;
+using Core.AbilitySystem.Attribute.Editor;
 using Core.AbilitySystem.Effect;
 using Core.Common;
 using Core.Common.Editor;
@@ -766,10 +767,7 @@ namespace Core.AbilitySystem.Effect.Editor
                 return "(Attribute Set 미지정)";
             }
 
-            Type setType = Type.GetType(attributeSetTypeName);
-            string setLabel = setType != null ? setType.Name : "(알 수 없는 Attribute Set)";
-            string fieldLabel = string.IsNullOrEmpty(fieldName) ? "(Attribute 미지정)" : fieldName;
-            return $"{setLabel}.{fieldLabel}";
+            return GameplayAttributeDrawer.GetDisplayLabel(attributeSetTypeName, SubclassTypeUtility.Resolve(attributeSetTypeName), fieldName);
         }
 
         // 예: "CharacterAttributeSet.Health (Target, Snapshot)". Modifier 요약과 같은 어트리뷰트 표기에 캡처 출처를 붙인다.
