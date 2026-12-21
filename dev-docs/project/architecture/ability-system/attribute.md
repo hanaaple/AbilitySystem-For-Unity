@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart TD
-    OWNER["소유 컴포넌트<br/>(캐릭터 등)"] -->|"Awake: AddSpawnedAttribute(new Set)"| ASC["AbilitySystemComponent"]
+    OWNER["소유 컴포넌트<br/>(캐릭터 등)"] -->|"Awake: AddSet#lt;Set#gt;()"| ASC["AbilitySystemComponent"]
     ASC -->|타입당 하나| SET["AttributeSet (추상 베이스)<br/>구체 Set이 수치를 필드로 보유 · 훅 virtual"]
     SET -->|필드| DATA["AttributeData<br/>BaseValue / CurrentValue"]
     ATTR["GameplayAttribute<br/>직렬화 · AQN + 필드명"] -->|ToAttributeHandle| HANDLE["GameplayAttributeHandle<br/>런타임 · 필드 오프셋 직접 접근"]
@@ -87,13 +87,13 @@ Set은 다른 Set을 상속해 부모의 어트리뷰트를 물려받는다.
 
 - **핸들은 필드를 선언한 Set을 가리킨다.** 파생 Set 타입으로 찾든 `Create<Parent>`로 만들든 부모 필드는 같은 핸들(`Parent.Health`)이다. 값은 그 Set이거나 파생인 인스턴스에서 읽고 쓴다 — 부모 필드는 파생 인스턴스에서도 같은 오프셋에 있다.
 - **ASC는 등록된 Set을 순회해 핸들이 접근 가능한(그 Set이거나 파생인) 인스턴스를 찾는다.** 핸들 타입과 인스턴스 타입이 달라 타입 키로는 찾을 수 없고, Set은 ASC당 몇 개뿐이라 순회 비용이 해시 조회와 차이가 없다. 대신 Set 수가 크게 늘면 조회가 선형으로 느려진다.
-- **이미 등록된 Set이 가진 어트리뷰트를 또 가진 Set은 등록을 거부한다**(`AddSpawnedAttribute`가 `false`). 핸들 하나가 두 인스턴스의 값을 가리키면 값·aggregator가 갈리기 때문이다. 같은 타입 Set, 어트리뷰트를 선언한 부모를 공유하는 Set이 여기에 걸린다. 어트리뷰트 없는 공통 베이스(헬퍼만 둔 부모)를 공유하는 것은 겹치는 값이 없어 허용한다.
+- **이미 등록된 Set이 가진 어트리뷰트를 또 가진 Set은 등록을 거부한다**(`AddSpawnedAttribute`가 `false`, `AddSet`이 `null` — 단 `AddSet<T>()`는 T이거나 그 파생인 Set이 이미 있으면 그 Set을 돌려준다). 핸들 하나가 두 인스턴스의 값을 가리키면 값·aggregator가 갈리기 때문이다. 같은 타입 Set, 어트리뷰트를 선언한 부모를 공유하는 Set이 여기에 걸린다. 어트리뷰트 없는 공통 베이스(헬퍼만 둔 부모)를 공유하는 것은 겹치는 값이 없어 허용한다.
 - **어트리뷰트 열거**(`GetAttributesFromSetClass`·에디터 팝업)는 부모 Set의 필드(private 포함)까지 모은다. 순서는 자식 Set 필드 먼저, 같은 Set 안에선 선언 순서.
 - **부모 어트리뷰트를 같은 이름의 필드로 가리면 에러를 낸다.** 에셋은 (Set 타입, 필드명)만 저장해 가려진 부모 필드를 가리킬 수 없으므로, 가려진 필드는 어트리뷰트에서 빠진다.
 
 ## 초기화 — 소유 쪽이 Set을 만들고, 초기값은 GE로
 
-Set은 소유 컴포넌트가 만들어 등록하고, 초기값은 **Instant GE의 Override 모디파이어**로 자기에게 건다. UE도 Owner 쪽 Set을 ASC가 모으고, 초기값을 GE로 주는 방식을 쓴다(ASC의 초기값 테이블은 테스트용 카테고리).
+Set은 소유 컴포넌트가 `AddSet<T>()`로 만들어 등록하고, 초기값은 **Instant GE의 Override 모디파이어**로 자기에게 건다. UE도 Owner 쪽 Set을 ASC가 모으고, 초기값을 GE로 주는 방식을 쓴다(ASC의 초기값 테이블은 테스트용 카테고리).
 
 ```csharp
 // 소유 컴포넌트
@@ -101,7 +101,7 @@ Set은 소유 컴포넌트가 만들어 등록하고, 초기값은 **Instant GE�
 
 private void Awake()
 {
-    _asc.AddSpawnedAttribute(new CharacterAttributeSet());
+    _asc.AddSet<CharacterAttributeSet>();
 }
 
 // GE 컨테이너가 ASC Awake에서 만들어지므로 Start에서 적용한다
@@ -159,7 +159,8 @@ sequenceDiagram
 | `FGameplayAttribute` (직렬화+런타임 겸용) | `GameplayAttribute`(직렬화) + `GameplayAttributeHandle`(런타임) | 핸들이 드는 `Type`·오프셋은 직렬화할 수 없어 둘로 분리 |
 | `ATTRIBUTE_ACCESSORS` 매크로 (`GetXAttribute()`) | `static readonly GameplayAttributeHandle` (손 선언) | 코드 생성 매크로가 없어 정적 식별자를 직접 선언 |
 | `FGameplayAttributeData` | `AttributeData` (Base/Current) | 채택 |
-| Owner 서브오브젝트 Set 수집 | 소유 컴포넌트가 `AddSpawnedAttribute` | Unity엔 서브오브젝트 수집이 없어 명시 등록 |
+| Owner 서브오브젝트 Set 수집 | 소유 컴포넌트가 `AddSet<T>()` | Unity엔 서브오브젝트 수집이 없어 명시 등록 |
+| `AddSet<T>()`(만들어 등록) · `AddSpawnedAttribute(set)`(만든 인스턴스 등록) | 같은 이름 둘 | 채택 — `AddSet`은 T이거나 그 파생인 Set이 이미 있으면 그 Set을 돌려준다(UE와 같음). 어트리뷰트가 겹치는 다른 타입 Set이면 등록 거부로 `null` |
 | 초기값 GE · `DefaultStartingData`(테스트용) | 초기 스탯 Instant GE | GE 방식만 채택 |
 | 훅 6종(`Pre/PostAttributeBaseChange`·`Pre/PostGameplayEffectExecute`·`Pre/PostAttributeChange`) | 같은 이름 `virtual` | 채택 |
 | `GetAttributesFromSetClass` — 출력 배열에 더함 | `AttributeSet.GetAttributesFromSetClass` — `ReadOnlySpan` 반환 | 채택 — 부모 Set 필드 포함, 자식 먼저. 타입별 캐시 배열을 복사·할당 없이 읽기 전용으로 내준다 |
@@ -169,7 +170,7 @@ sequenceDiagram
 
 | 목적 | API | 위치 |
 |---|---|---|
-| Set 등록·해제 | `ASC.AddSpawnedAttribute(set)` · `RemoveAttributeSet(set)` · `GetSpawnedAttributes()` | `AbilitySystemComponent.cs` |
+| Set 등록·해제 | `ASC.AddSet<T>()` · `AddSpawnedAttribute(set)` · `RemoveAttributeSet(set)` · `GetSpawnedAttributes()` | `AbilitySystemComponent.cs` |
 | 직렬화 참조 → 런타임 핸들 | `GameplayAttribute.ToAttributeHandle()` | `Attribute/GameplayAttribute.cs` |
 | 값 읽기 | `ASC.GetAttributeBaseValue(handle)` · `GetAttributeCurrentValue(handle)` | `AbilitySystemComponent.cs` |
 | 값 쓰기(Base) | `ASC.SetAttributeBaseValue(handle, value)` · `AttributeSet.SetBaseValue(handle, value)` | 〃 · `Attribute/AttributeSet.cs` |
