@@ -18,7 +18,7 @@ using Object = UnityEngine.Object;
 namespace Test.Editor
 {
     // 클릭 한 번으로 어트리뷰트 트리 선택기·서브클래스 팝업·SerializeReference 선택기의 트리 구성·선택·저장을 검증하는 에디터 전용 셀프체크.
-    // AP-1~7: 어트리뷰트 팝업 트리·후보 Set·선택 콜백 / AP-17: 어트리뷰트 팝업 검색 결과 표시·구분선 없음 / AP-8~10: 드로어 저장·Undo·표시 문자열 / AP-13: 서브클래스 팝업 트리 / AP-18: 서브클래스 팝업 검색 / AP-14~16: SerializeReference 교체·None
+    // AP-1~7: 어트리뷰트 팝업 트리·후보 Set·선택 콜백 / AP-17: 어트리뷰트 팝업 검색 결과 표시·구분선 없음·Set 묶음·첫 선택 / AP-8~10: 드로어 저장·Undo·표시 문자열 / AP-13: 서브클래스 팝업 트리 / AP-18: 서브클래스 팝업 검색 / AP-14~16: SerializeReference 교체·None
     // 팝업·드로어 내부가 Core.Editor의 internal·private이라 리플렉션으로 부른다. 팝업 창은 열지 않고 BuildRoot·ItemSelected만 부른다.
     public static class AttributePickerSelfCheck
     {
@@ -176,13 +176,14 @@ namespace Test.Editor
             check($"AP-7 ItemSelected — Attribute 항목 → (Set, 필드), None → (null, null), Set 항목 → 콜백 없음 (콜백 {selections.Count}회)", selectionOk);
         }
 
-        // ── AP-17. 어트리뷰트 팝업 검색 결과 표시 ──
+        // ── AP-17. 어트리뷰트 팝업 검색 결과 표시·Set 묶음 ──
         private static void RunAttributeSearchChecks(Action<string, bool> check)
         {
             Type dropdownType = RequireType(AttributeDropdownTypeName);
             var selections = new List<(Type SetType, string FieldName)>();
             Action<Type, string> onSelected = (setType, fieldName) => selections.Add((setType, fieldName));
-            var dropdown = (AdvancedDropdown)Activator.CreateInstance(dropdownType, onSelected, new AdvancedDropdownState());
+            var state = new AdvancedDropdownState();
+            var dropdown = (AdvancedDropdown)Activator.CreateInstance(dropdownType, onSelected, state);
             Func<string, List<AdvancedDropdownItem>> search = PrepareSearch(dropdown, out AdvancedDropdownItem mainTree);
 
             List<AdvancedDropdownItem> treeItems = CollectAttributeItems(mainTree).Where(item => GetItemSetType(item) != null).ToList();
@@ -192,10 +193,10 @@ namespace Test.Editor
             {
                 Type setType = GetItemSetType(treeItem);
                 string fieldName = GetItemFieldName(treeItem);
-                string expected = $"{treeItem.name} ({ObjectNames.NicifyVariableName(setType.Name)})";
+                string expectedName = $"{treeItem.name} ({ObjectNames.NicifyVariableName(setType.Name)})";
                 List<AdvancedDropdownItem> results = search(treeItem.name).Where(item => IsAttributeItem(item) && GetItemSetType(item) == setType && GetItemFieldName(item) == fieldName).ToList();
                 string label = results.Count == 1 ? GetDisplayName(results[0]) : null;
-                if (results.Count != 1 || label != expected || results[0].name != treeItem.name || results[0].id != treeItem.id)
+                if (results.Count != 1 || label == null || label == treeItem.name || label.TrimStart() != treeItem.name || results[0].name != expectedName || results[0].id != treeItem.id)
                 {
                     labelMismatches.Add($"{setType.Name}.{fieldName}: 결과 {results.Count}개, 표시 \"{label}\"");
                 }
@@ -203,7 +204,7 @@ namespace Test.Editor
                 sampleResult ??= results.Count == 1 ? results[0] : null;
             }
 
-            check($"AP-17a Attribute 이름 검색 → 결과 표시 \"이름 (Set 이름)\", 검색 일치용 이름·id는 트리 항목과 같음 ({treeItems.Count}개, 어긋남 [{string.Join(", ", labelMismatches)}])", treeItems.Count > 0 && labelMismatches.Count == 0);
+            check($"AP-17a Attribute 이름 검색 → 결과 표시는 들여 쓴 Attribute 이름, 검색 일치용 이름은 \"이름 (Set 이름)\", id는 트리 항목과 같음 ({treeItems.Count}개, 어긋남 [{string.Join(", ", labelMismatches)}])", treeItems.Count > 0 && labelMismatches.Count == 0);
 
             string[] longTreeLabels = treeItems.Where(item => GetDisplayName(item) != item.name).Select(item => GetDisplayName(item)).ToArray();
             check($"AP-17b 검색 뒤에도 트리 항목 표시는 Attribute 이름만 (다른 표시 [{string.Join(", ", longTreeLabels)}])", longTreeLabels.Length == 0);
@@ -215,7 +216,11 @@ namespace Test.Editor
             Type firstSet = treeItems.Count > 0 ? GetItemSetType(treeItems[0]) : null;
             string setSearch = firstSet != null ? ObjectNames.NicifyVariableName(firstSet.Name) : string.Empty;
             List<AdvancedDropdownItem> setNameResults = firstSet != null ? search(setSearch).Where(IsAttributeItem).ToList() : new List<AdvancedDropdownItem>();
-            check($"AP-17d Set 이름(\"{setSearch}\")으로 검색 → Attribute 항목 안 걸림(일치는 Attribute 이름만) (걸린 항목 [{string.Join(", ", setNameResults.Select(GetDisplayName))}])", firstSet != null && setNameResults.Count == 0);
+            string[] missedFields = treeItems.Where(item => GetItemSetType(item) == firstSet)
+                .Select(GetItemFieldName)
+                .Where(fieldName => !setNameResults.Any(result => GetItemSetType(result) == firstSet && GetItemFieldName(result) == fieldName))
+                .ToArray();
+            check($"AP-17d Set 이름(\"{setSearch}\")으로 검색 → 그 Set의 Attribute가 모두 걸림 (걸린 항목 [{string.Join(", ", setNameResults.Select(GetDisplayName))}], 빠진 필드 [{string.Join(", ", missedFields)}])", firstSet != null && setNameResults.Count > 0 && missedFields.Length == 0);
 
             selections.Clear();
             if (sampleResult != null)
@@ -229,6 +234,99 @@ namespace Test.Editor
             int resultCount = search(SeparatorLetterSearch).Count;
             string[] separatorHits = SeparatorSearches.Where(searchString => search(searchString).Any(IsSeparator)).ToArray();
             check($"AP-17f 구분선 이름(\"SEPARATOR\") 글자로 검색 → 결과에 구분선 없음 (\"{SeparatorLetterSearch}\" 결과 {resultCount}개, 구분선이 섞인 검색어 [{string.Join(", ", separatorHits)}])", resultCount > 0 && separatorHits.Length == 0);
+
+            List<Type> setOrder = treeItems.Select(GetItemSetType).Distinct().ToList();
+            string[] groupQueries = { "health", SeparatorLetterSearch, setSearch, "none" };
+            string[] groupProblems = groupQueries.Select(query => (query, problem: FindGroupingProblem(search(query), query, setOrder))).Where(entry => entry.problem != null).Select(entry => $"\"{entry.query}\": {entry.problem}").ToArray();
+            List<AdvancedDropdownItem> healthResults = search("health");
+            check($"AP-17g 검색 결과가 Set별 묶음 — None 다음 트리 순서로, 묶음마다 맨 위에 비활성 Set 이름 줄 하나와 그 Set의 Attribute, 묶음 안에선 첫 단어로 시작하는 항목 먼저 (\"health\" → [{string.Join(", ", healthResults.Select(GetDisplayName))}], 문제 [{string.Join("; ", groupProblems)}])", healthResults.Any(IsSetHeader) && groupProblems.Length == 0);
+
+            int healthIndex = GetSearchSelectedIndex(dropdown, state);
+            List<AdvancedDropdownItem> noneSearch = search("none");
+            int noneIndex = GetSearchSelectedIndex(dropdown, state);
+            bool selectedIndexOk = healthIndex == 1 && healthResults.Count > 1 && IsAttributeItem(healthResults[1]) && noneIndex == 0 && noneSearch.Count > 0 && IsAttributeItem(noneSearch[0]) && GetItemSetType(noneSearch[0]) == null;
+            check($"AP-17h 검색하면 첫 Attribute가 선택됨 — Set 이름 줄이 맨 위면 그 아래(\"health\" → {healthIndex}), None이 걸리면 None(\"none\" → {noneIndex})", selectedIndexOk);
+
+            healthResults = search("health");
+            int headerIndex = healthResults.FindLastIndex(IsSetHeader);
+            AdvancedDropdownItem header = headerIndex >= 0 ? healthResults[headerIndex] : null;
+            AdvancedDropdownItem firstInGroup = headerIndex >= 0 && headerIndex + 1 < healthResults.Count ? healthResults[headerIndex + 1] : null;
+            selections.Clear();
+            if (header != null)
+            {
+                Invoke(dropdown, "ItemSelected", header);
+            }
+
+            bool headerSelectOk = firstInGroup != null && selections.Count == 1 && selections[0].SetType == GetItemSetType(firstInGroup) && selections[0].FieldName == GetItemFieldName(firstInGroup);
+            check($"AP-17i Set 이름 줄 ItemSelected → 그 묶음 첫 Attribute 선택 ({(header != null ? header.name : "줄 없음")} → {(selections.Count == 1 ? $"{selections[0].SetType?.Name}.{selections[0].FieldName}" : $"콜백 {selections.Count}회")})", headerSelectOk);
+        }
+
+        // 검색 결과 묶음 규칙(AP-17g)에 어긋난 첫 곳. 없으면 null.
+        private static string FindGroupingProblem(List<AdvancedDropdownItem> results, string query, List<Type> setOrder)
+        {
+            string firstWord = query.ToLowerInvariant().Split(' ')[0];
+            int index = 0;
+            if (index < results.Count && IsAttributeItem(results[index]) && GetItemSetType(results[index]) == null)
+            {
+                index++;
+            }
+
+            int lastGroup = -1;
+            while (index < results.Count)
+            {
+                AdvancedDropdownItem header = results[index];
+                if (!IsSetHeader(header) || header.enabled)
+                {
+                    return $"{index}번 \"{GetDisplayName(header)}\"가 비활성 Set 이름 줄이 아님";
+                }
+
+                Type setType = GetItemSetType(header);
+                int group = setOrder.IndexOf(setType);
+                if (group <= lastGroup)
+                {
+                    return $"{setType.Name} 묶음 순서가 트리와 다름";
+                }
+
+                lastGroup = group;
+                index++;
+                var members = new List<AdvancedDropdownItem>();
+                while (index < results.Count && !IsSetHeader(results[index]))
+                {
+                    if (!IsAttributeItem(results[index]) || GetItemSetType(results[index]) != setType)
+                    {
+                        return $"{setType.Name} 묶음에 다른 항목 \"{GetDisplayName(results[index])}\"";
+                    }
+
+                    members.Add(results[index]);
+                    index++;
+                }
+
+                if (members.Count == 0)
+                {
+                    return $"{setType.Name} 줄 아래 Attribute 없음";
+                }
+
+                bool[] startsWith = members.Select(item => item.name.ToLowerInvariant().Replace(" ", string.Empty).StartsWith(firstWord, StringComparison.Ordinal)).ToArray();
+                if (startsWith.SkipWhile(value => value).Any(value => value))
+                {
+                    return $"{setType.Name} 묶음에서 첫 단어로 시작하는 항목이 뒤에 있음";
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsSetHeader(AdvancedDropdownItem item)
+        {
+            return item.GetType().Name == "SetHeaderItem";
+        }
+
+        // 마지막 검색 결과에서 선택된 위치. AdvancedDropdownState.GetSelectedIndex는 internal이다.
+        private static int GetSearchSelectedIndex(AdvancedDropdown dropdown, AdvancedDropdownState state)
+        {
+            object dataSource = typeof(AdvancedDropdown).GetField("m_DataSource", Instance).GetValue(dropdown);
+            var searchTree = (AdvancedDropdownItem)GetProperty(dataSource, "searchTree");
+            return (int)Invoke(state, "GetSelectedIndex", searchTree);
         }
 
         // ── AP-8~10. 드로어 저장·Undo·표시 문자열 ──
