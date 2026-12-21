@@ -9,7 +9,8 @@
 
 ## 0. 원칙 — 그리디하게 구현하지 않는다
 
-- 에디터 구현에서 중요한 것은 당장 그려지게 만드는 것이 아니라 **유지보수성과 디자인**이다. 눈앞의 요구만 채우는 그리디한 구현을 하지 않고, 깔끔하게 구현한다. _(유저, 2026-12-02)_
+- 에디터 구현에서 중요한 것은 당장 그려지게 만드는 것이 아니라 **유지보수성과 디자인**이다. 눈앞의 요구만 채우는 그리디한 구현을 하지 않고, 깔끔하게 구현한다.
+- 각자의 책임은 다하되 너무 분리하지 않는다 — 파일이 쪼개져 유지보수가 나빠지지 않게.
 
 ---
 
@@ -29,6 +30,10 @@
 | `SubclassAdvancedDropdown` | 검색 가능한 네이티브 타입 선택 팝업(Add Component 창과 동일). 두 선택기 드로어·`TypeChoiceList`가 내부적으로 사용. 트리 형태 — 클래스에 `Core.Common.SubclassMenuAttribute("폴더/하위폴더")`를 붙이면 그 폴더에, 안 붙이면 `Default` 폴더에 놓인다(항목 이름은 항상 클래스 이름). |
 | `EditorDrawUtility` | Foldout Rect/볼드 스타일·보이는 직계 자식 목록(`GetVisibleChildren`) 등 반복 GUI 헬퍼. |
 | `FoldoutRows` | 접기 제목 + 들여쓴 필드 행 묶음(접으면 요약 한 줄). 드로어는 제목·행 목록·요약만 정하고 높이·그리기는 같은 행 목록으로 맡긴다. |
+| `Core.Common.IndentAttribute` + `IndentDrawer` | `[Indent(칸 수)]` — 기본 그리기 필드를 그 칸만큼 들여 그린다(`[Header]` 묶음 아래 필드를 제목보다 한 칸 들일 때). 목록 필드엔 목록째 걸리고, `[ConditionalShow]` 등 다른 속성 드로어와 체인으로 함께 동작한다. 들여쓰려고 필드를 Editor에서 직접 그리지 않는다. |
+| `Core.Common.ConditionalShowAttribute` + `ConditionalShowDrawer` | `[ConditionalShow(nameof(_field), …)]` — 같은 클래스(struct)의 다른 필드 값에 따라 필드를 보이거나 숨긴다. bool·enum 동등, `ConditionalOp`(NotEqual·Greater 등)로 enum·int·float 비교. 여러 개 붙이면 AND, 목록 필드엔 목록째 걸린다. 표시 조건을 드로어 분기로 다시 짜지 않는다. |
+| `Core.Common.InspectorLabelAttribute` + `InspectorLabelDrawer` | `[InspectorLabel("글")]` — 라벨을 필드 이름 대신 그 글로 그린다(단위 표기·짧은 이름). 툴팁은 필드 `[Tooltip]` 그대로. 라벨만 바꾸려고 드로어를 만들지 않는다. |
+| `Core.Common.SectionHeaderAttribute` + `SectionHeaderDrawer` | `[SectionHeader("제목")]` — 필드 위에 묶음 제목을 그린다. `[Header]`와 달리 필드의 일부라 `[ConditionalShow]`로 숨으면 제목도 함께 숨는다. `[ConditionalShow]`보다 뒤, `[Indent]`보다 앞에 붙인다. |
 
 ---
 
@@ -74,6 +79,12 @@
 필드 이름이 곧 직렬화 키다. 이름을 바꾸면 기존 에셋에 저장된 값의 매핑이 끊긴다.
 값을 지켜야 하면 `[FormerlySerializedAs("이전이름")]`을 붙이고, 지켜야 할 값이 없으면(초기 개발) 유실을
 **명시적으로 인지**하고 넘어간다.
+
+### ❌ 자식을 재거나 그린 뒤에 `label`을 읽기
+`OnGUI`·`GetPropertyHeight`가 받는 `label`(GUIContent)은 Unity가 돌려쓰는 객체다. 자식에 `GetPropertyHeight`·`PropertyField`를
+부르면 그 안에서 같은 객체가 자식 이름으로 바뀐다. `label.text`는 **`OnGUI` 첫 줄에서 문자열로 받아 두고**, 자식 호출 뒤에는 읽지 않는다.
+(magnitude 드로어 제목을 필드 라벨로 바꿀 때 높이 계산 뒤에 읽어, 펼친 Modifier 상자 제목이 마지막 자식 이름 "Set By Caller Magnitude"로
+나왔다 — 접힌 상태에선 자식을 재지 않아 안 보임.)
 
 ---
 

@@ -144,6 +144,24 @@ namespace Core.AbilitySystem
             return beforeAny != info.OnAnyChange;
         }
 
+        /// <summary>
+        /// 태그를 주는 GE의 스택 수가 바뀌었음을 이 태그와 부모 태그의 AnyCountChange 구독자에게 알린다.
+        /// 개수는 태그를 준 GE 수라 스택 수로 바꾸지 않고, 지금 개수를 그대로 실어 보낸다.
+        /// </summary>
+        /// <remarks>UE: FGameplayTagCountContainer::Notify_StackCountChange</remarks>
+        public void NotifyStackCountChange(GameplayTag tag)
+        {
+            GameplayTagContainer tagAndParentsContainer = tag.GetGameplayTagParents();
+            foreach (GameplayTag curTag in tagAndParentsContainer)
+            {
+                if (_gameplayTagEventMap.TryGetValue(curTag, out DelegateInfo delegateInfo))
+                {
+                    int tagCount = _gameplayTagCountMap.GetValueOrDefault(curTag);
+                    delegateInfo.OnAnyChange?.Invoke(curTag, tagCount);
+                }
+            }
+        }
+
         /// <summary>명시로 더한 태그. 읽기 전용으로 쓴다.</summary>
         /// <remarks>UE: FGameplayTagCountContainer::GetExplicitGameplayTags</remarks>
         public GameplayTagContainer GetExplicitGameplayTags()

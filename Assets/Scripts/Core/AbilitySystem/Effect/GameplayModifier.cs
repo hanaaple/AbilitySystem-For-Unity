@@ -1,7 +1,6 @@
 using System;
 using UnityEngine;
 using Core.AbilitySystem.Attribute;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -12,18 +11,18 @@ namespace Core.AbilitySystem.Effect
     public struct GameplayModifier
     {
         // 대상 어트리뷰트(어느 Set의 어느 필드).
-        [SerializeField] [FormerlySerializedAs("attribute")] private GameplayAttribute _attribute;
+        [SerializeField] private GameplayAttribute _attribute;
 
-        [SerializeField] [FormerlySerializedAs("operation")] private GameplayModifierOperation _operation;
+        [SerializeField] private GameplayModifierOperation _operation;
 
-        [SerializeField] [FormerlySerializedAs("modifierMagnitude")] private GameplayEffectModifierMagnitude _modifierMagnitude;
+        [SerializeField] private GameplayEffectModifierMagnitude _modifierMagnitude;
 
         // Instant/Periodic 실행과 aggregator 평가(ActiveGameplayEffectsContainer·AttributeAggregator)가 이 두 조건을 판정한다.
         [Tooltip("이 modifier가 적용되려면 Source(발동 주체)가 갖춰야 할 태그 조건.")]
-        [SerializeField] [FormerlySerializedAs("sourceTags")] private GameplayTagRequirements _sourceTags;
+        [SerializeField] private GameplayTagRequirements _sourceTags;
 
         [Tooltip("이 modifier가 적용되려면 Target(받는 대상)이 갖춰야 할 태그 조건.")]
-        [SerializeField] [FormerlySerializedAs("targetTags")] private GameplayTagRequirements _targetTags;
+        [SerializeField] private GameplayTagRequirements _targetTags;
 
         public GameplayModifierOperation Operation => _operation;
 

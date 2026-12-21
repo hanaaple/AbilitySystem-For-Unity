@@ -17,7 +17,8 @@ namespace Core.AbilitySystem.Effect
         public double NextPeriodWorldTime { get; internal set; }
 
         /// <summary>꺼져 있는지. 꺼진 GE는 활성 목록에 남지만 modifier·부여 태그를 Owner에 걸지 않고 주기 실행도 하지 않는다.</summary>
-        public bool IsInhibited { get; internal set; }
+        /// <remarks>UE: FActiveGameplayEffect::bIsInhibited — UE처럼 꺼진 상태로 만들어지고, 컨테이너가 추가를 마칠 때 켠다.</remarks>
+        public bool IsInhibited { get; internal set; } = true;
 
         /// <summary>이 활성 GE의 수명 이벤트.</summary>
         /// <remarks>UE: FActiveGameplayEffect::EventSet</remarks>

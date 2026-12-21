@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Core.Common;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -11,13 +10,13 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public struct GameplayEffectModifierMagnitude
     {
-        [SerializeField] [FormerlySerializedAs("magnitudeCalculationType")] private MagnitudeCalculationType _magnitudeCalculationType;
+        [SerializeField] private MagnitudeCalculationType _magnitudeCalculationType;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.ScalableFloat)]
         [SerializeField] private ScalableFloat _scalableFloatMagnitude;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.AttributeBased)]
-        [SerializeField] [FormerlySerializedAs("attributeBasedMagnitude")] private AttributeBasedFloat _attributeBasedMagnitude;
+        [SerializeField] private AttributeBasedFloat _attributeBasedMagnitude;
 
         [ConditionalShow(nameof(_magnitudeCalculationType), MagnitudeCalculationType.CustomCalculationClass)]
         [SerializeField] private CustomCalculationBasedFloat _customMagnitude;
@@ -48,8 +47,10 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>최종 magnitude를 계산한다 — ScalableFloat이면 spec 레벨의 값, AttributeBased면 spec 캡처값, CustomCalculationClass면 계산 클래스가 낸 값, SetByCaller면 spec에 태그로 넣은 값. 캡처(Source 생성 시·Target 적용 시) 이후에 호출해야 한다.</summary>
+        /// <param name="warnIfSetByCallerFail">SetByCaller 값이 없을 때 에러를 남길지.</param>
+        /// <param name="defaultSetByCaller">SetByCaller 값이 없을 때 쓸 값.</param>
         /// <remarks>UE: FGameplayEffectModifierMagnitude::AttemptCalculateMagnitude</remarks>
-        public bool AttemptCalculateMagnitude(GameplayEffectSpec spec, out float outCalculatedMagnitude)
+        public bool AttemptCalculateMagnitude(GameplayEffectSpec spec, out float outCalculatedMagnitude, bool warnIfSetByCallerFail = true, float defaultSetByCaller = 0f)
         {
             bool bCanCalc = CanCalculateMagnitude(spec);
 
@@ -72,7 +73,7 @@ namespace Core.AbilitySystem.Effect
                     // 값이 없어도 계산 성공으로 둔다 — 없다는 에러는 Spec 조회가 남기고, 기본값이 그대로 magnitude가 된다
                     case MagnitudeCalculationType.SetByCaller:
                     {
-                        outCalculatedMagnitude = spec.GetSetByCallerMagnitude(_setByCallerMagnitude.DataTag);
+                        outCalculatedMagnitude = spec.GetSetByCallerMagnitude(_setByCallerMagnitude.DataTag, warnIfSetByCallerFail, defaultSetByCaller);
                         break;
                     }
 

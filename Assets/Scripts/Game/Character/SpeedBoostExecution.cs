@@ -1,8 +1,10 @@
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using UnityEngine;
 
 namespace Game.Character
 {
+    [SubclassMenu("Character")]
     public sealed class SpeedBoostExecution : GameplayEffectExecution
     {
         private const float SpeedBonus = 10f;

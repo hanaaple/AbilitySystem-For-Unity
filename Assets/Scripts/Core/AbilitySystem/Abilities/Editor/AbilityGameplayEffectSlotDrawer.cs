@@ -178,9 +178,7 @@ namespace Core.AbilitySystem.Abilities.Editor
                 case GameplayEffectType.Duration:
                 {
                     checks.Add(new Check(Verdict.Pass, "Duration", "지속시간 동안 부여 태그가 Owner에 남아 발동을 막는다."));
-                    checks.Add(effect.Duration > 0f
-                        ? new Check(Verdict.Pass, $"{effect.Duration:0.##}초", "이 시간이 쿨다운 길이다(남은 쿨다운 조회도 이 GE 기준).")
-                        : new Check(Verdict.Fail, "지속시간 0", "걸리자마자 끝나 태그가 남지 않아 막지 못한다."));
+                    checks.Add(EvaluateCooldownDuration(effect));
                     break;
                 }
                 case GameplayEffectType.Infinite:
@@ -201,6 +199,27 @@ namespace Core.AbilitySystem.Abilities.Editor
                 : new Check(Verdict.Fail, "부여 태그 없음", "쿨다운 확인은 이 GE가 부여하는 태그로만 막아서, 태그가 없으면 늘 통과한다. GE Components에 Target Tags Gameplay Effect Component를 넣고 태그를 지정한다."));
 
             return checks;
+        }
+
+        // 쿨다운 길이: 고정 값만 여기서 판정한다 — 계산형·커브는 걸 때(레벨·SetByCaller·캡처) 정해진다
+        private static Check EvaluateCooldownDuration(GameplayEffectAsset effect)
+        {
+            MagnitudeCalculationType calculationType = effect.DurationMagnitude.MagnitudeCalculationType;
+            if (calculationType != MagnitudeCalculationType.ScalableFloat)
+            {
+                return new Check(Verdict.Unknown, $"지속시간 {calculationType} — 길이 확인 불가", "걸 때 계산돼 여기선 길이를 알 수 없다. 0 이하로 계산되면 걸리자마자 끝나 막지 못한다.");
+            }
+
+            SerializedProperty scalableFloat = new SerializedObject(effect).FindProperty("_durationMagnitude._scalableFloatMagnitude");
+            if (ScalableFloatDrawer.HasCurve(scalableFloat))
+            {
+                return new Check(Verdict.Unknown, "지속시간 커브 — 길이 확인 불가", "커브 테이블이 걸려 레벨마다 길이가 달라 여기선 알 수 없다. 0 이하면 걸리자마자 끝나 막지 못한다.");
+            }
+
+            float duration = scalableFloat.FindPropertyRelative("_value").floatValue;
+            return duration > 0f
+                ? new Check(Verdict.Pass, $"{duration:0.##}초", "이 시간이 쿨다운 길이다(남은 쿨다운 조회도 이 GE 기준).")
+                : new Check(Verdict.Fail, "지속시간 0", "걸리자마자 끝나 태그가 남지 않아 막지 못한다.");
         }
 
         private static string SlotName(AbilityGameplayEffectSlot slot)

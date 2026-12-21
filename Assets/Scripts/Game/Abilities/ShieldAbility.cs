@@ -2,6 +2,7 @@ using System;
 using Core.AbilitySystem;
 using Core.AbilitySystem.Abilities;
 using Core.AbilitySystem.Effect;
+using Core.Common;
 using Game.Character;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -16,6 +17,7 @@ namespace Game.Abilities
     /// 실드량은 어트리뷰트(<see cref="CharacterAttributeSet.ShieldAttribute"/>)라 피해 계산이 깎고, 유지 시간은 GE가 잰다 — 이 어빌리티는 둘을 묶어 함께 끝낸다.
     /// </remarks>
     [Serializable]
+    [SubclassMenu("")]
     public sealed class ShieldAbility : CharacterGameplayAbility
     {
         [Tooltip("실드량을 채우는 GE. 한 번에 채우면 Instant(Override), 천천히 채우면 주기형 Duration — 차는 도중 실드가 끝나면 함께 지운다.")]

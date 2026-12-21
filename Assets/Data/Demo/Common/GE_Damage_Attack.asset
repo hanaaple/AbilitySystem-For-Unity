@@ -12,22 +12,144 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbfbc065558b85245af777d65720a126, type: 3}
   m_Name: GE_Damage_Attack
   m_EditorClassIdentifier: Assembly-CSharp::Core.AbilitySystem.Effect.GameplayEffectAsset
-  description: "\uD22C\uC0AC\uCCB4\uAC00 \uB9DE\uD78C \uB300\uC0C1\uC5D0\uAC8C \uAC70\uB294
+  _description: "\uD22C\uC0AC\uCCB4\uAC00 \uB9DE\uD78C \uB300\uC0C1\uC5D0\uAC8C \uAC70\uB294
     \uD53C\uD574. DamageExecution\uC774 \uC2DC\uC804\uC790 \uACF5\uACA9\uB825\uC744
     \uCEA1\uCC98\uD574 \uBB34\uC791\uC704 \uBE44\uC728\uC744 \uACF1\uD558\uACE0,
     \uBA38\uB9AC\uC5D0 \uB9DE\uC558\uC73C\uBA74 \uBC30\uC728\uC744 \uB354 \uACF1\uD574
     \uCCB4\uB825\uC744 \uAE4E\uB294\uB2E4."
-  type: 0
-  duration: 0
+  _type: 0
+  _durationMagnitude:
+    _magnitudeCalculationType: 0
+    _scalableFloatMagnitude:
+      _value: 0
+      _curve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _attributeBasedMagnitude:
+      _backingAttribute:
+        _captureSource: 0
+        _attribute:
+          _attributeSetTypeName: 
+          _fieldName: 
+        _snapshot: 0
+      _captureValueType: 0
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+    _customMagnitude:
+      _calculationClass:
+        _typeName: 
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _finalLookupCurve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _setByCallerMagnitude:
+      _dataTag:
+        _name:
+          _name: 
+  _maxDurationMagnitude:
+    _magnitudeCalculationType: 0
+    _scalableFloatMagnitude:
+      _value: 0
+      _curve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _attributeBasedMagnitude:
+      _backingAttribute:
+        _captureSource: 0
+        _attribute:
+          _attributeSetTypeName: 
+          _fieldName: 
+        _snapshot: 0
+      _captureValueType: 0
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+    _customMagnitude:
+      _calculationClass:
+        _typeName: 
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _finalLookupCurve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _setByCallerMagnitude:
+      _dataTag:
+        _name:
+          _name: 
   _period:
     _value: 0
-  executePeriodicEffectOnApplication: 1
-  modifiers: []
-  executions:
+    _curve:
+      _curveTable: {fileID: 0}
+      _rowName: 
+  _executePeriodicEffectOnApplication: 1
+  _stackingType: 0
+  _stackLimitCount: 0
+  _stackDurationRefreshPolicy: 0
+  _stackPeriodResetPolicy: 0
+  _stackExpirationPolicy: 0
+  _factorInStackCount: 1
+  _overflowEffects: []
+  _denyOverflowApplication: 0
+  _clearStackOnOverflow: 0
+  _modifiers: []
+  _executions:
   - _calculationClass:
-      _typeName: Game.Character.DamageExecution, Game, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
-    calculationModifiers: []
-  gameplayEffectComponents: []
+      _typeName: Game.Character.DamageExecution, Game, Version=0.0.0.0, Culture=neutral,
+        PublicKeyToken=null
+    _calculationModifiers: []
+  _gameplayEffectComponents: []
   references:
     version: 2
     RefIds: []

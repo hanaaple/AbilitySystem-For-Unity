@@ -12,42 +12,197 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fbfbc065558b85245af777d65720a126, type: 3}
   m_Name: GE_Mana_Regen
   m_EditorClassIdentifier: Assembly-CSharp::Core.AbilitySystem.Effect.GameplayEffectAsset
-  description: "\uD50C\uB808\uC774\uC5B4 \uB9C8\uB098 \uC7AC\uC0DD(\uD328\uC2DC\uBE0C).
+  _description: "\uD50C\uB808\uC774\uC5B4 \uB9C8\uB098 \uC7AC\uC0DD(\uD328\uC2DC\uBE0C).
     Infinite, 1\uCD08\uB9C8\uB2E4 \uB9C8\uB098 +5. PlayerCharacter\uC758 passiveEffects\uB85C
     \uC2DC\uC791\uD560 \uB54C \uAC74\uB2E4."
-  type: 1
-  duration: 0
+  _type: 1
+  _durationMagnitude:
+    _magnitudeCalculationType: 0
+    _scalableFloatMagnitude:
+      _value: 0
+      _curve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _attributeBasedMagnitude:
+      _backingAttribute:
+        _captureSource: 0
+        _attribute:
+          _attributeSetTypeName: 
+          _fieldName: 
+        _snapshot: 0
+      _captureValueType: 0
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+    _customMagnitude:
+      _calculationClass:
+        _typeName: 
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _finalLookupCurve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _setByCallerMagnitude:
+      _dataTag:
+        _name:
+          _name: 
+  _maxDurationMagnitude:
+    _magnitudeCalculationType: 0
+    _scalableFloatMagnitude:
+      _value: 0
+      _curve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _attributeBasedMagnitude:
+      _backingAttribute:
+        _captureSource: 0
+        _attribute:
+          _attributeSetTypeName: 
+          _fieldName: 
+        _snapshot: 0
+      _captureValueType: 0
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+    _customMagnitude:
+      _calculationClass:
+        _typeName: 
+      _coefficient:
+        _value: 1
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _preMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _postMultiplyAdditive:
+        _value: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _finalLookupCurve:
+        _curveTable: {fileID: 0}
+        _rowName: 
+    _setByCallerMagnitude:
+      _dataTag:
+        _name:
+          _name: 
   _period:
     _value: 1
-  executePeriodicEffectOnApplication: 0
-  stackingType: 0
-  stackDurationRefreshPolicy: 0
-  stackPeriodResetPolicy: 0
-  modifiers:
-  - attribute:
-      attributeSetTypeName: Game.Character.PlayerAttributeSet, Game, Version=0.0.0.0,
+    _curve:
+      _curveTable: {fileID: 0}
+      _rowName: 
+  _executePeriodicEffectOnApplication: 0
+  _stackingType: 0
+  _stackLimitCount: 0
+  _stackDurationRefreshPolicy: 0
+  _stackPeriodResetPolicy: 0
+  _stackExpirationPolicy: 0
+  _factorInStackCount: 1
+  _overflowEffects: []
+  _denyOverflowApplication: 0
+  _clearStackOnOverflow: 0
+  _modifiers:
+  - _attribute:
+      _attributeSetTypeName: Game.Character.PlayerAttributeSet, Game, Version=0.0.0.0,
         Culture=neutral, PublicKeyToken=null
-      fieldName: Mana
-    operation: 0
-    modifierMagnitude:
-      magnitudeCalculationType: 0
+      _fieldName: Mana
+    _operation: 0
+    _modifierMagnitude:
+      _magnitudeCalculationType: 0
       _scalableFloatMagnitude:
         _value: 5
-      attributeBasedMagnitude:
-        backingAttribute:
-          captureSource: 0
-          attribute:
-            attributeSetTypeName: 
-            fieldName: 
-          snapshot: 0
-        captureValueType: 0
+        _curve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _attributeBasedMagnitude:
+        _backingAttribute:
+          _captureSource: 0
+          _attribute:
+            _attributeSetTypeName: 
+            _fieldName: 
+          _snapshot: 0
+        _captureValueType: 0
         _coefficient:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _preMultiplyAdditive:
           _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
         _postMultiplyAdditive:
           _value: 0
-    sourceTags:
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+      _customMagnitude:
+        _calculationClass:
+          _typeName: 
+        _coefficient:
+          _value: 1
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _preMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _postMultiplyAdditive:
+          _value: 0
+          _curve:
+            _curveTable: {fileID: 0}
+            _rowName: 
+        _finalLookupCurve:
+          _curveTable: {fileID: 0}
+          _rowName: 
+      _setByCallerMagnitude:
+        _dataTag:
+          _name:
+            _name: 
+    _sourceTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -58,7 +213,7 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-    targetTags:
+    _targetTags:
       _requireTags:
         _gameplayTags: []
       _ignoreTags:
@@ -69,8 +224,8 @@ MonoBehaviour:
         _queryTokenStream: 
         _userDescription: 
         _autoDescription: 
-  executions: []
-  gameplayEffectComponents: []
+  _executions: []
+  _gameplayEffectComponents: []
   references:
     version: 2
     RefIds: []

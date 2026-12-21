@@ -550,7 +550,7 @@ namespace Test.Editor
         private static GameplayEffectAsset MakePersistentEffect(GameplayEffectType type, GameplayModifier modifier)
         {
             GameplayEffectAsset ge = MakeGameplayEffect(type, modifier);
-            SetPrivateField(ge, "_duration", 100f);
+            SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(100f));
             return ge;
         }
 
@@ -670,6 +670,14 @@ namespace Test.Editor
             SetPrivateField(ge, "_type", type);
             SetPrivateField(ge, "_modifiers", new List<GameplayModifier>(modifiers));
             return ge;
+        }
+
+        private static GameplayEffectModifierMagnitude MakeScalableMagnitude(float value)
+        {
+            object magnitudeBoxed = default(GameplayEffectModifierMagnitude);
+            SetPrivateField(magnitudeBoxed, "_magnitudeCalculationType", MagnitudeCalculationType.ScalableFloat);
+            SetPrivateField(magnitudeBoxed, "_scalableFloatMagnitude", new ScalableFloat(value));
+            return (GameplayEffectModifierMagnitude)magnitudeBoxed;
         }
 
         private static void SetPrivateField(object target, string name, object value)

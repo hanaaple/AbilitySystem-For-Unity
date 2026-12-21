@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -26,9 +25,9 @@ namespace Core.AbilitySystem.Effect
     public class AttributeBasedFloat
     {
         // 캡처 대상(어디서·무엇을·snapshot 여부). "무엇을 캡처하나"는 여기가, "어떻게 소비하나"(Base/Current)는 captureValueType가 담는다.
-        [SerializeField] [FormerlySerializedAs("backingAttribute")] private GameplayEffectAttributeCaptureDefinition _backingAttribute;
+        [SerializeField] private GameplayEffectAttributeCaptureDefinition _backingAttribute;
 
-        [SerializeField] [FormerlySerializedAs("captureValueType")] private AttributeCaptureValueType _captureValueType;
+        [SerializeField] private AttributeCaptureValueType _captureValueType;
 
         // 기본값 1 — 식이 (value + Pre) * coefficient + Post라 0이면 캡처값이 통째로 사라진다.
         [SerializeField] private ScalableFloat _coefficient = new(1f);

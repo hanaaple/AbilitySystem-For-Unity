@@ -202,7 +202,7 @@ namespace Core.AbilitySystem.Effect
 
                 if (modDef.ToResolvedAttribute() == attributeHandle)
                 {
-                    _mods.Add(new Mod(activeHandle, modDef.Operation, gameplayEffectSpec.Modifiers[modIndex].EvaluatedMagnitude, modDef.SourceTags, modDef.TargetTags));
+                    _mods.Add(new Mod(activeHandle, modDef.Operation, gameplayEffectSpec.GetModifierMagnitude(modIndex), modDef.SourceTags, modDef.TargetTags));
                 }
             }
 

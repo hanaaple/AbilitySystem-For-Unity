@@ -14,8 +14,8 @@ using UnityEngine;
 namespace Test.Editor
 {
     // 클릭 한 번으로 GE 계산 클래스(Execution·MMC)의 타입당 공유 인스턴스와 Spec의 Execution 해석을 검증하는 에디터 전용 셀프체크(Play 모드 불필요).
-    // I-1~2: 공유 인스턴스 조회 / I-3~4: Spec 생성·적용·Clone / I-5~7: 해석 실패·빈칸·이름 바뀜 / I-8~9: 디버그 인스펙터·에디터 후보 / I-10: 데모 Execution 선언 / I-11: MMC
-    // 케이스 표는 dev-docs/local/test/gameplay-effect/qa-2026-12-05-execution-cdo.md.
+    // I-1~2: 공유 인스턴스 조회 / I-3~4: Spec 생성·적용·Clone / I-5~7: 해석 실패·빈칸·이름 바뀜 / I-8~9: 디버그 인스펙터·에디터 후보 / I-10: 데모 Execution 선언 / I-11: MMC / I-12·X-2~8: Execution 출력 × 스택 수
+    // 케이스 표는 dev-docs/local/test/gameplay-effect/qa-2026-12-05-execution-cdo.md, X는 qa-2026-12-10-factor-in-stack-count.md.
     public static class GameplayEffectCalculationSelfCheck
     {
         private const string GeName = "GE_CalculationSelfCheck";
@@ -54,6 +54,34 @@ namespace Test.Editor
             public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
             {
                 output.AddOutputModifier(CharacterAttributeSet.SpeedAttribute, 100f, GameplayModifierOperation.AddBase);
+            }
+        }
+
+        // 스택 수를 직접 곱하고 표시한다 — GE가 다시 쌓으면 스택²이 된다
+        private sealed class ManualStackExecution : GameplayEffectExecution
+        {
+            public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
+            {
+                GameplayEffectSpec spec = parameters.Spec;
+                output.AddOutputModifier(CharacterAttributeSet.SpeedAttribute, 100f * spec.StackCount, GameplayModifierOperation.AddBase);
+                output.MarkStackCountHandledManually();
+            }
+        }
+
+        private sealed class MarkOnlyExecution : GameplayEffectExecution
+        {
+            public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
+            {
+                output.AddOutputModifier(CharacterAttributeSet.SpeedAttribute, 100f, GameplayModifierOperation.AddBase);
+                output.MarkStackCountHandledManually();
+            }
+        }
+
+        private sealed class PlusOneExecution : GameplayEffectExecution
+        {
+            public override void Execute(GameplayEffectExecutionParameters parameters, GameplayEffectExecutionOutput output)
+            {
+                output.AddOutputModifier(CharacterAttributeSet.SpeedAttribute, 1f, GameplayModifierOperation.AddBase);
             }
         }
 
@@ -116,6 +144,7 @@ namespace Test.Editor
                 RunEditorChecks(asc, Check);
                 RunDemoDeclarationChecks(Check);
                 RunMagnitudeCalculationChecks(asc, Check);
+                RunExecutionStackChecks(asc, logs, Check);
             }
             catch (Exception e)
             {
@@ -259,6 +288,82 @@ namespace Test.Editor
             asc.RemoveActiveGameplayEffect(first);
             asc.RemoveActiveGameplayEffect(second);
             UnityEngine.Object.DestroyImmediate(ge);
+        }
+
+        // UE ExecuteActiveEffectsFrom(GameplayEffect.cpp:3138-3161) — Execution 출력 modifier도 스택 수만큼 쌓되, 출력에 MarkStackCountHandledManually가 표시되면 안 쌓는다.
+        // GE의 bFactorInStackCount는 Execution 출력에 영향이 없다(:3153은 출력 표시만 본다).
+        private static void RunExecutionStackChecks(AbilitySystemComponent asc, List<(LogType Type, string Message)> logs, Action<string, bool> check)
+        {
+            GameplayAttributeHandle speed = CharacterAttributeSet.SpeedAttribute;
+            logs.Clear();
+
+            float stacked = ExecuteWithStackCount(asc, 3, true, typeof(SecondExecution));
+            check($"I-12 (X-1) 스택 수 3인 Spec 실행 → Execution 출력(+100)도 3배, Speed 300 (실제 {stacked})", Approx(stacked, 300f));
+
+            float manual = ExecuteWithStackCount(asc, 3, true, typeof(ManualStackExecution));
+            check($"X-2 Execution이 100×스택 수를 내고 표시 → 다시 안 쌓음, Speed 300(쌓으면 900) (실제 {manual})", Approx(manual, 300f));
+
+            float factorOff = ExecuteWithStackCount(asc, 3, false, typeof(SecondExecution));
+            check($"X-3 GE 스택 수 반영 끔이어도 표시 안 한 Execution 출력은 3배, Speed 300 (실제 {factorOff})", Approx(factorOff, 300f));
+
+            float factorOffMarked = ExecuteWithStackCount(asc, 3, false, typeof(MarkOnlyExecution));
+            check($"X-4 끔 + 표시 → 한 번 값, Speed 100 (실제 {factorOffMarked})", Approx(factorOffMarked, 100f));
+
+            float singleStack = ExecuteWithStackCount(asc, 1, true, typeof(MarkOnlyExecution));
+            check($"X-5 스택 1 + 표시 → Speed 100 (실제 {singleStack})", Approx(singleStack, 100f));
+
+            float perOutput = ExecuteWithStackCount(asc, 3, true, typeof(MarkOnlyExecution), typeof(PlusOneExecution));
+            check($"X-6 Execution 둘 — 앞(+100) 표시, 뒤(+1) 표시 안 함, 스택 3 → 표시는 그 출력에만, Speed 103 (실제 {perOutput})", Approx(perOutput, 103f));
+
+            check($"X-8 X-1~6 정상 경로에서 경고·에러 0 (로그 {logs.Count})", logs.Count == 0);
+
+            logs.Clear();
+            bool threw = false;
+            bool marked = true;
+            try
+            {
+                GameplayEffectExecutionOutput uncreated = default;
+                uncreated.MarkStackCountHandledManually();
+                marked = uncreated.IsStackCountHandledManually;
+            }
+            catch (Exception)
+            {
+                threw = true;
+            }
+
+            int markWarnings = logs.FindAll(l => l.Type == LogType.Warning && l.Message.StartsWith("[GEExecutionOutput]")).Count;
+            check($"X-7 Create() 없이 만든 출력에 표시 → 예외 없음, 표시 안 됨, 경고 1 (경고 {markWarnings}, 전체 {logs.Count})", !threw && !marked && markWarnings == 1 && logs.Count == 1);
+            logs.Clear();
+
+            asc.SetAttributeBaseValue(speed, 0f);
+        }
+
+        // Speed 0에서 Instant GE(주어진 Execution들)를 스택 수 stackCount인 Spec으로 실행하고 Speed Base를 돌려준다
+        private static float ExecuteWithStackCount(AbilitySystemComponent asc, int stackCount, bool factorInStackCount, params Type[] executionClasses)
+        {
+            GameplayAttributeHandle speed = CharacterAttributeSet.SpeedAttribute;
+            asc.SetAttributeBaseValue(speed, 0f);
+
+            var executions = new GameplayEffectExecutionDefinition[executionClasses.Length];
+            for (int i = 0; i < executionClasses.Length; i++)
+            {
+                executions[i] = MakeExecution(executionClasses[i].AssemblyQualifiedName);
+            }
+
+            GameplayEffectAsset ge = MakeGameplayEffect(executions);
+            SetPrivateField(ge, "_factorInStackCount", factorInStackCount);
+            try
+            {
+                GameplayEffectSpec spec = asc.MakeOutgoingSpec(ge, default, 1f);
+                spec.SetStackCount(stackCount);
+                asc.ApplyGameplayEffectSpecToSelf(spec);
+                return asc.GetAttributeBaseValue(speed);
+            }
+            finally
+            {
+                asc.SetAttributeBaseValue(speed, 0f);
+                UnityEngine.Object.DestroyImmediate(ge);
+            }
         }
 
         private static IReadOnlyList<GameplayEffectAttributeCaptureDefinition> GetDefinitions(Type executionClass)

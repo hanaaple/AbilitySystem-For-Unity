@@ -70,7 +70,7 @@ namespace Test.Editor.FieldOffset
             RunCase(Check, "게임 CombatAttributeSet", () => new CombatAttributeSet());
             RunCase(Check, "게임 PlayerAttributeSet", () => new PlayerAttributeSet());
             RunCase(Check, "게임 BoxAttributeSet", () => new BoxAttributeSet());
-            RunCase(Check, "게임 TestAtrributeSet", () => new TestAtrributeSet());
+            RunCase(Check, "게임 TestAttributeSet", () => new TestAttributeSet());
             RunCase(Check, "B : A — Activator.CreateInstance", () => (LocalDerivedSet)Activator.CreateInstance(typeof(LocalDerivedSet)));
             RunCase(Check, "B : A — 생성자 없이(GetUninitializedObject)", () => (LocalDerivedSet)FormatterServices.GetUninitializedObject(typeof(LocalDerivedSet)));
 

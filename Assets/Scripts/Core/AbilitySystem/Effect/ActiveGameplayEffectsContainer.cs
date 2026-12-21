@@ -13,6 +13,9 @@ namespace Core.AbilitySystem.Effect
     /// </summary>
     public class ActiveGameplayEffectsContainer
     {
+        // 만료 시각과 이만큼 안이면 같은 시각으로 본다 — 만료 판정과 만료 때 마지막 주기 실행 판정에 쓴다(UE: KINDA_SMALL_NUMBER).
+        private const double ExpirationTolerance = 1e-4;
+
         // 활성 이펙트 핸들 발급기. ASC 간 전역 유일성을 위해 static.
         private static int HandleIdCounter;
 
@@ -82,7 +85,7 @@ namespace Core.AbilitySystem.Effect
             return handles;
         }
 
-        /// <summary>질의에 맞는 GE 수. 꺼진 GE는 <paramref name="enforceOnGoingCheck"/>가 true면 세지 않는다.</summary>
+        /// <summary>질의에 맞는 GE의 스택 수 합. 꺼진 GE는 <paramref name="enforceOnGoingCheck"/>가 true면 세지 않는다.</summary>
         /// <remarks>UE: FActiveGameplayEffectsContainer::GetActiveEffectCount</remarks>
         public int GetActiveEffectCount(GameplayEffectQuery query, bool enforceOnGoingCheck = true)
         {
@@ -91,8 +94,7 @@ namespace Core.AbilitySystem.Effect
             {
                 if ((!effect.IsInhibited || !enforceOnGoingCheck) && query.Matches(effect))
                 {
-                    // TODO GE 스택이 생기면 1 대신 스택 수를 더한다(UE Spec.GetStackCount)
-                    count++;
+                    count += effect.Spec.StackCount;
                 }
             }
 
@@ -199,9 +201,8 @@ namespace Core.AbilitySystem.Effect
             return endTime;
         }
 
-        /// <summary>질의에 맞는 GE를 제거한다.</summary>
-        /// <param name="stacksToRemove">UE 시그니처 자리. GE 스택이 아직 없어 늘 통째로 제거한다.</param>
-        /// <returns>실제로 제거한 GE 수.</returns>
+        /// <summary>질의에 맞는 GE에서 스택을 <paramref name="stacksToRemove"/>개씩 뺀다. 0 이하거나 남는 스택이 없으면 GE를 제거한다.</summary>
+        /// <returns>스택을 빼거나 제거한 GE 수.</returns>
         /// <remarks>UE: FActiveGameplayEffectsContainer::RemoveActiveEffects</remarks>
         public int RemoveActiveEffects(GameplayEffectQuery query, int stacksToRemove = -1)
         {
@@ -211,7 +212,7 @@ namespace Core.AbilitySystem.Effect
             int numRemoved = 0;
             foreach (ActiveGameplayEffectHandle handle in matchedHandles)
             {
-                if (RemoveActiveGameplayEffect(handle))
+                if (RemoveActiveGameplayEffect(handle, stacksToRemove))
                 {
                     numRemoved++;
                 }
@@ -315,7 +316,7 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
-        /// Spec을 Owner에게 적용한다. Instant는 즉시 실행 후 Invalid Handle 반환, Duration/Infinite는 핸들 반환.
+        /// Spec을 Owner에게 적용한다. Instant는 즉시 실행 후 Invalid Handle 반환, Duration/Infinite는 핸들 반환 — 거부되거나 적용 중에 GE가 지워졌으면 Invalid.
         /// 적용 경계에서 spec을 한 번 복제해 Target(Owner)을 캡처한다 — 같은 spec을 여러 대상에 적용해도 캡처값이 섞이지 않고, 한 복사본이 캡처→실행→저장을 관통한다.
         /// </summary>
         public ActiveGameplayEffectHandle ApplyGameplayEffectSpec(GameplayEffectSpec spec)
@@ -346,7 +347,7 @@ namespace Core.AbilitySystem.Effect
                 return ActiveGameplayEffectHandle.Invalid;
             }
 
-            // 같은 GE가 이미 걸려 있으면 새로 만들지 않고 그 GE를 갱신한다(스택 수 1)
+            // 같은 GE가 이미 걸려 있으면 새로 만들지 않고 그 GE에 스택을 더한다
             ActiveGameplayEffect stackable = FindStackableActiveGameplayEffect(appliedSpec);
             if (stackable != null)
             {
@@ -356,6 +357,19 @@ namespace Core.AbilitySystem.Effect
             var handle = new ActiveGameplayEffectHandle(++HandleIdCounter, _owner);
             var active = new ActiveGameplayEffect(handle, appliedSpec, _owner, GetWorldTime());
             _activeGameplayEffects.Add(active.Handle, active);
+
+            // UE는 새로 만들 때도 스택 수 0에서 넘치는지 처리한다 — 상한과 상관없이 OverflowEffects를 걸고, 거부되면 효과를 건 적 없는 이 GE를 지우거나(Clear) 남긴 채 실패한다
+            if (!HandleActiveGameplayEffectStackOverflow(active, 0, appliedSpec) || !_activeGameplayEffects.ContainsKey(active.Handle))
+            {
+                return ActiveGameplayEffectHandle.Invalid;
+            }
+
+            if (def.StackLimitCount > 0)
+            {
+                appliedSpec.SetStackCount(Mathf.Min(appliedSpec.StackCount, def.StackLimitCount));
+            }
+
+            CalculateFinalDuration(appliedSpec, 0f);
 
             InternalOnActiveGameplayEffectAdded(active);
 
@@ -371,13 +385,27 @@ namespace Core.AbilitySystem.Effect
             return handle;
         }
 
-        /// <summary>핸들의 활성 이펙트를 제거하고 Owner에 건 효과(modifier·부여 태그)를 거둔다.</summary>
-        public bool RemoveActiveGameplayEffect(ActiveGameplayEffectHandle handle)
+        /// <summary>
+        /// 핸들의 활성 GE에서 스택을 <paramref name="stacksToRemove"/>개 뺀다. 0 이하거나 남는 스택이 없으면 GE를 제거하고 Owner에 건 효과(modifier·부여 태그)를 거둔다.
+        /// </summary>
+        /// <returns>핸들의 활성 GE가 있었는지(스택만 뺐어도 true).</returns>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::RemoveActiveGameplayEffect</remarks>
+        public bool RemoveActiveGameplayEffect(ActiveGameplayEffectHandle handle, int stacksToRemove = -1)
         {
-            if (!handle.IsValid || !_activeGameplayEffects.Remove(handle, out ActiveGameplayEffect active))
+            if (!handle.IsValid || !_activeGameplayEffects.TryGetValue(handle, out ActiveGameplayEffect active))
             {
                 return false;
             }
+
+            int startingStackCount = active.Spec.StackCount;
+            if (stacksToRemove > 0 && startingStackCount > stacksToRemove)
+            {
+                active.Spec.SetStackCount(startingStackCount - stacksToRemove);
+                OnStackCountChange(active, startingStackCount, active.Spec.StackCount);
+                return true;
+            }
+
+            _activeGameplayEffects.Remove(handle);
 
             // 꺼진 GE는 끌 때 이미 효과를 거뒀다
             if (!active.IsInhibited)
@@ -427,7 +455,7 @@ namespace Core.AbilitySystem.Effect
         }
 
         /// <summary>
-        /// 활성 이펙트의 주기 실행과 Duration 만료를 처리한다. ASC.Update가 매 프레임 위임한다.
+        /// 활성 이펙트의 주기 실행과 Duration 만료를 처리한다. <see cref="AbilitySystemTicker"/>가 프레임마다 ASC를 거쳐 부른다.
         /// 이펙트마다 적용(또는 지난 Tick) 뒤에 흐른 시간만 센다 — 같은 프레임에 이 Tick보다 먼저 적용된 이펙트는 0초가 흐른 것으로 본다.
         /// </summary>
         public void Tick()
@@ -457,15 +485,60 @@ namespace Core.AbilitySystem.Effect
                     }
                 }
 
-                if (def.Type == GameplayEffectType.Duration && worldTime > active.GetEndTime())
+                // 만료 시각을 지났거나 그 시각과 거의 같으면 만료(UE: CheckDuration의 IsNearlyZero).
+                if (def.Type == GameplayEffectType.Duration && active.GetEndTime() - worldTime <= ExpirationTolerance)
                 {
-                    _expiredEffects.Add(active.Handle);
+                    if (def.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.RefreshDuration)
+                    {
+                        RestartActiveGameplayEffectDuration(active);
+                    }
+                    else
+                    {
+                        _expiredEffects.Add(active.Handle);
+                    }
                 }
             }
 
             foreach (ActiveGameplayEffectHandle expired in _expiredEffects)
             {
-                RemoveActiveGameplayEffect(expired);
+                ExpireActiveGameplayEffect(expired, worldTime);
+            }
+        }
+
+        /// <summary>
+        /// 지속 시간이 끝난 GE를 만료 정책대로 처리한다 — 스택 하나만 빼고 지속 시간을 다시 시작하거나(마지막 스택이면 제거), 통째로 제거한다.
+        /// 이 GE가 사라지는 경우(통째로 제거, 마지막 스택)에 다음 주기 실행이 만료 시각과 겹치면 지우기 전에 한 번 실행한다.
+        /// </summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::CheckDuration의 만료 분기·CheckForFinalPeriodicExec</remarks>
+        private void ExpireActiveGameplayEffect(ActiveGameplayEffectHandle handle, double worldTime)
+        {
+            ActiveGameplayEffect active = GetActiveGameplayEffect(handle);
+            if (active == null)
+            {
+                return;
+            }
+
+            GameplayEffectAsset def = active.Spec.Definition;
+            bool removesEffect = def.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.ClearEntireStack || active.Spec.StackCount == 1;
+            if (removesEffect && active.Spec.Period > 0f && active.NextPeriodWorldTime - worldTime <= ExpirationTolerance)
+            {
+                InternalExecutePeriodicGameplayEffect(active);
+
+                // 마지막 실행이 이 GE를 지웠을 수 있다(대상이 죽어 정리되는 등).
+                if (!_activeGameplayEffects.ContainsKey(handle))
+                {
+                    return;
+                }
+            }
+
+            if (def.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration)
+            {
+                RemoveActiveGameplayEffect(handle, 1);
+                RestartActiveGameplayEffectDuration(active);
+            }
+            else
+            {
+                RemoveActiveGameplayEffect(handle);
             }
         }
 
@@ -634,16 +707,49 @@ namespace Core.AbilitySystem.Effect
             return null;
         }
 
-        // 스택 수가 1로 고정이라 기존 Spec·modifier는 그대로 두고 시간만 갱신한다(UE는 기존 Spec을 새 Spec으로 바꾸고 스택 수를 더한다)
+        /// <summary>합쳐지는 GE에 새 적용의 스택을 더하고(상한까지) Spec을 새 적용 것으로 바꾼 뒤, 정책대로 지속 시간·주기를 다시 센다.</summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::ApplyGameplayEffectSpec의 스택 분기</remarks>
         private ActiveGameplayEffectHandle ApplyToExistingStack(ActiveGameplayEffect stackable, GameplayEffectSpec appliedSpec)
         {
             GameplayEffectAsset def = stackable.Spec.Definition;
+
+            int startingStackCount = stackable.Spec.StackCount;
+            int newStackCount = startingStackCount + appliedSpec.StackCount;
+            int stackLimit = def.StackLimitCount;
+
+            bool stackCountAtLimit = startingStackCount == stackLimit;
+            bool willOverflowStacks = stackLimit > 0 && newStackCount > stackLimit;
+
+            if (stackCountAtLimit || willOverflowStacks)
+            {
+                bool allowApplication = HandleActiveGameplayEffectStackOverflow(stackable, startingStackCount, appliedSpec);
+                if (!allowApplication || !_activeGameplayEffects.ContainsKey(stackable.Handle))
+                {
+                    return ActiveGameplayEffectHandle.Invalid;
+                }
+            }
+
+            if (stackLimit > 0)
+            {
+                newStackCount = Mathf.Min(newStackCount, stackLimit);
+            }
+
+            // Spec을 바꾸면 남은 시간이 새 Spec 기준이 되므로 먼저 받아 둔다
+            float carryOverDuration = 0f;
+            if (def.StackDurationRefreshPolicy == GameplayEffectStackingDurationPolicy.ExtendDuration)
+            {
+                carryOverDuration = stackable.GetTimeRemaining(GetWorldTime());
+            }
+
+            appliedSpec.SetStackCount(newStackCount);
             ReplaceStackedSpec(stackable, appliedSpec);
 
-            if (def.StackDurationRefreshPolicy == GameplayEffectStackingDurationPolicy.RefreshOnSuccessfulApplication)
+            if (def.StackDurationRefreshPolicy != GameplayEffectStackingDurationPolicy.NeverRefresh)
             {
                 RestartActiveGameplayEffectDuration(stackable);
             }
+
+            CalculateFinalDuration(appliedSpec, carryOverDuration);
 
             bool resetPeriod = def.StackPeriodResetPolicy == GameplayEffectStackingPeriodPolicy.ResetOnSuccessfulApplication && stackable.Spec.Period > 0f;
             if (resetPeriod)
@@ -651,7 +757,10 @@ namespace Core.AbilitySystem.Effect
                 stackable.NextPeriodWorldTime = GetWorldTime() + stackable.Spec.Period;
             }
 
+            // ReplaceStackedSpec이 새 스택 수로 mod를 이미 다시 걸어 알림만 한다
             ActiveGameplayEffectHandle handle = stackable.Handle;
+            BroadcastStackCountChange(stackable, startingStackCount);
+
             def.OnApplied(this, appliedSpec);
             _owner.NotifyGameplayEffectAppliedToSelf(appliedSpec.Context.GetInstigator(), appliedSpec, handle);
 
@@ -662,6 +771,56 @@ namespace Core.AbilitySystem.Effect
             }
 
             return handle;
+        }
+
+        /// <summary>스택 수가 바뀐 GE의 mod를 새 스택 수로 다시 걸고, 바뀌었음을 알린다.</summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::OnStackCountChange</remarks>
+        private void OnStackCountChange(ActiveGameplayEffect active, int oldStackCount, int newStackCount)
+        {
+            if (oldStackCount != newStackCount)
+            {
+                UpdateAllAggregatorModMagnitudes(active);
+            }
+
+            BroadcastStackCountChange(active, oldStackCount);
+        }
+
+        /// <summary>부여 태그의 AnyCountChange 구독자와 GE의 스택 이벤트에 스택 수가 바뀌었음을 알린다.</summary>
+        private void BroadcastStackCountChange(ActiveGameplayEffect active, int oldStackCount)
+        {
+            GameplayEffectSpec spec = active.Spec;
+            GameplayEffectAsset def = spec.Definition;
+            _owner.NotifyTagMapStackCountChange(def.GetGrantedTags());
+
+            ActiveGameplayEffectEvents eventSet = active.EventSet;
+            eventSet.BroadcastStackChanged(active.Handle, spec.StackCount, oldStackCount);
+        }
+
+        /// <summary>스택이 상한을 넘는 적용을 처리한다 — OverflowEffects를 걸고, 거부하면서 Clear면 기존 GE를 지운다.</summary>
+        /// <param name="oldStackCount">적용 전 스택 수. 새로 만드는 GE면 0.</param>
+        /// <returns>새 적용을 이어 갈지.</returns>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::HandleActiveGameplayEffectStackOverflow</remarks>
+        private bool HandleActiveGameplayEffectStackOverflow(ActiveGameplayEffect activeStackable, int oldStackCount, GameplayEffectSpec overflowingSpec)
+        {
+            GameplayEffectAsset def = activeStackable.Spec.Definition;
+            bool allowOverflowApplication = !def.DenyOverflowApplication;
+            bool atStackLimit = oldStackCount == def.StackLimitCount;
+            bool refreshToLimit = !atStackLimit && !def.ClearStackOnOverflow;
+
+            foreach (GameplayEffectAsset overflowEffect in def.OverflowEffects)
+            {
+                if (overflowEffect != null)
+                {
+                    _owner.ApplyGameplayEffectSpecToSelf(new GameplayEffectSpec(overflowEffect, overflowingSpec));
+                }
+            }
+
+            if (!allowOverflowApplication && def.ClearStackOnOverflow)
+            {
+                RemoveActiveGameplayEffect(activeStackable.Handle);
+            }
+
+            return allowOverflowApplication || refreshToLimit;
         }
 
         /// <summary>
@@ -718,6 +877,48 @@ namespace Core.AbilitySystem.Effect
         private static bool AreModsApplied(ActiveGameplayEffect active)
         {
             return !active.IsInhibited && active.Spec.Period <= 0f;
+        }
+
+        /// <summary>
+        /// 적용되는 Spec의 지속 시간을 확정한다 — 정의로 다시 계산하고(잠긴 Spec은 그대로), 넘겨받은 남은 시간을 더하고, 이 Spec으로 계산한 최대 지속 시간에서 자른다(0 이하면 제한 없음).
+        /// Duration 타입이 아니거나 지속 시간이 0이면 그대로 둔다. Target 캡처 뒤에 불러야 지속 시간·최대 지속 시간의 캡처 계산이 된다.
+        /// </summary>
+        /// <param name="carryOverDuration">합쳐지는 GE에서 넘겨받은 남은 시간(ExtendDuration). 0 이하면 더하지 않는다.</param>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::ApplyGameplayEffectSpec의 지속 시간 계산(재계산·CarryOverDuration·MaxDuration)</remarks>
+        private static void CalculateFinalDuration(GameplayEffectSpec appliedSpec, float carryOverDuration)
+        {
+            GameplayEffectAsset def = appliedSpec.Definition;
+            if (def.Type != GameplayEffectType.Duration)
+            {
+                return;
+            }
+
+            // 대상 어트리뷰트로 정하는 지속 시간은 Target 캡처를 마친 지금 계산된다
+            if (appliedSpec.AttemptCalculateDurationFromDef(out float defDuration))
+            {
+                appliedSpec.SetDuration(defDuration, false);
+            }
+
+            float finalDuration = appliedSpec.Duration;
+            if (finalDuration <= 0f)
+            {
+                return;
+            }
+
+            if (carryOverDuration > 0f)
+            {
+                finalDuration += carryOverDuration;
+            }
+
+            // 새 적용 Spec의 레벨·SetByCaller로 계산한 값이 이전 적용 것보다 우선한다. 계산하지 못하면(캡처 없음) 0 = 제한 없음
+            appliedSpec.AttemptCalculateMaxDurationFromDef(out float maxDuration);
+            if (maxDuration > 0f && finalDuration > maxDuration)
+            {
+                finalDuration = maxDuration;
+            }
+
+            // UE는 잠긴 Spec이면 이 값을 Spec에 넣지 못하고 만료 타이머에만 쓴다. 여기선 만료를 Spec 지속 시간으로 판정하므로 잠금과 상관없이 넣는다
+            appliedSpec.SetFinalDuration(finalDuration);
         }
 
         /// <summary>지속 시간을 지금부터 다시 센다.</summary>
@@ -818,7 +1019,7 @@ namespace Core.AbilitySystem.Effect
                     continue;
                 }
 
-                GameplayModifierEvaluatedData evaluatedData = new GameplayModifierEvaluatedData(modDef.ToResolvedAttribute(), spec.Modifiers[i].EvaluatedMagnitude, modDef.Operation);
+                GameplayModifierEvaluatedData evaluatedData = new GameplayModifierEvaluatedData(modDef.ToResolvedAttribute(), spec.GetModifierMagnitude(i), modDef.Operation);
                 InternalExecuteMod(spec, evaluatedData);
             }
 
@@ -863,9 +1064,18 @@ namespace Core.AbilitySystem.Effect
 
                 execution.Execute(execParams, execOutput);
 
+                bool applyStackCountToEmittedMods = !execOutput.IsStackCountHandledManually;
+                int specStackCount = spec.StackCount;
                 foreach (GameplayModifierEvaluatedData evaluatedData in execOutput.OutputModifiers)
                 {
-                    InternalExecuteMod(spec, evaluatedData);
+                    GameplayModifierEvaluatedData stackedData = evaluatedData;
+                    if (applyStackCountToEmittedMods && specStackCount > 1)
+                    {
+                        float stackedMagnitude = GameplayEffectUtilities.ComputeStackedModifierMagnitude(evaluatedData.Magnitude, specStackCount, evaluatedData.Operation);
+                        stackedData = new GameplayModifierEvaluatedData(evaluatedData.Handle, stackedMagnitude, evaluatedData.Operation);
+                    }
+
+                    InternalExecuteMod(spec, stackedData);
                 }
             }
         }
@@ -1006,7 +1216,7 @@ namespace Core.AbilitySystem.Effect
                 }
 
                 AttributeAggregator aggregator = FindOrCreateAttributeAggregator(handle);
-                aggregator.AddAggregatorMod(source, defs[i].Operation, mods[i].EvaluatedMagnitude, defs[i].SourceTags, defs[i].TargetTags);
+                aggregator.AddAggregatorMod(source, defs[i].Operation, spec.GetModifierMagnitude(i), defs[i].SourceTags, defs[i].TargetTags);
             }
         }
 

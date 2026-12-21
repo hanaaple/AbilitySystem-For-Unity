@@ -1,7 +1,6 @@
 using System;
 using Core.AbilitySystem.Attribute;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -12,12 +11,12 @@ namespace Core.AbilitySystem.Effect
     [Serializable]
     public struct GameplayEffectAttributeCaptureDefinition : IEquatable<GameplayEffectAttributeCaptureDefinition>
     {
-        [SerializeField] [FormerlySerializedAs("captureSource")] private AttributeCaptureSource _captureSource;
-        [SerializeField] [FormerlySerializedAs("attribute")] private GameplayAttribute _attribute;
+        [SerializeField] private AttributeCaptureSource _captureSource;
+        [SerializeField] private GameplayAttribute _attribute;
 
         // 스냅샷: true면 Spec 생성 시점의 값을 한 번 캡처해 고정(예: 시전 순간의 공격력).
         // false면 캡처가 필요한 시점(적용/Execution 실행)에 재조회(예: 매 틱 현재 방어력).
-        [SerializeField] [FormerlySerializedAs("snapshot")] private bool _snapshot;
+        [SerializeField] private bool _snapshot;
 
         public AttributeCaptureSource CaptureSource => _captureSource;
         public GameplayAttribute Attribute => _attribute;
