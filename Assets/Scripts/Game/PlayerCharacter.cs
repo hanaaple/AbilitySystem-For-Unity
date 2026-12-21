@@ -162,8 +162,8 @@ namespace Game
         {
             _asc = GetComponent<AbilitySystemComponent>();
             _characterController = GetComponent<CharacterController>();
-            _asc.AddSpawnedAttribute(new CharacterAttributeSet());
-            _asc.AddSpawnedAttribute(new PlayerAttributeSet());
+            _asc.AddSet<CharacterAttributeSet>();
+            _asc.AddSet<PlayerAttributeSet>();
 
             _targetRotation = _model.eulerAngles.y;
             _viewCamera = Camera.main;

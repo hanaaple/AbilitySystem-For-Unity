@@ -75,7 +75,7 @@ sequenceDiagram
 // 소유 컴포넌트 — Set 등록과 초기 스탯
 private void Awake()
 {
-    _asc.AddSpawnedAttribute(new CharacterAttributeSet());
+    _asc.AddSet<CharacterAttributeSet>();
 }
 
 private void Start()

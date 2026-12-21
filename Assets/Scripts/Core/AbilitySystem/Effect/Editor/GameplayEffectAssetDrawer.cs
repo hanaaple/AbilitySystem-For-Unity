@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Core.AbilitySystem.Attribute;
+using Core.AbilitySystem.Attribute.Editor;
 using Core.AbilitySystem.Effect;
 using Core.Common;
 using Core.Common.Editor;
@@ -34,7 +35,7 @@ namespace Core.AbilitySystem.Effect.Editor
 
         private const string ComponentClassSuffix = "GameplayEffectComponent";
 
-        // GameplayModifier 필드. 대상 어트리뷰트(GameplayAttribute)의 Set/Attribute 팝업은 그 전용 드로어가 그리고, 여기선 요약을 위해 중첩 경로로 읽는다.
+        // GameplayModifier 필드. 대상 어트리뷰트(GameplayAttribute)의 선택 UI는 그 전용 드로어가 그리고, 여기선 요약을 위해 중첩 경로로 읽는다.
         private const string AttributePropertyName = "_attribute";
         private const string AttributeSetTypeNamePropertyName = "_attribute._attributeSetTypeName";
         private const string FieldNamePropertyName = "_attribute._fieldName";
@@ -369,13 +370,13 @@ namespace Core.AbilitySystem.Effect.Editor
                 return y + ElementVerticalPadding - rect.y;
             }
 
-            // 대상: Attribute Set + Attribute — GameplayAttribute 전용 드로어가 2행으로 그린다.
+            // 대상: GameplayAttribute 전용 드로어가 선택 버튼 한 줄로 그린다.
             y += LineGap;
             SerializedProperty attribute = modifier.FindPropertyRelative(AttributePropertyName);
             float attributeH = EditorGUI.GetPropertyHeight(attribute, true);
             if (draw)
             {
-                WithLabelWidth(LabelWidth, () => EditorGUI.PropertyField(new Rect(rect.x, y, rect.width, attributeH), attribute, GUIContent.none, true));
+                WithLabelWidth(LabelWidth, () => EditorGUI.PropertyField(new Rect(rect.x, y, rect.width, attributeH), attribute, true));
             }
 
             y += attributeH;
@@ -758,18 +759,10 @@ namespace Core.AbilitySystem.Effect.Editor
             }
         }
 
-        // 예: "CharacterAttributeSet.Health". 비었거나 못 찾으면 그 사실을 표시한다.
+        // 예: "CharacterAttributeSet.Health". 필드 칸과 같은 표기 — 비었으면 None, 못 찾으면 그 사실을 표시한다.
         private static string GetAttributeLabel(string attributeSetTypeName, string fieldName)
         {
-            if (string.IsNullOrEmpty(attributeSetTypeName))
-            {
-                return "(Attribute Set 미지정)";
-            }
-
-            Type setType = Type.GetType(attributeSetTypeName);
-            string setLabel = setType != null ? setType.Name : "(알 수 없는 Attribute Set)";
-            string fieldLabel = string.IsNullOrEmpty(fieldName) ? "(Attribute 미지정)" : fieldName;
-            return $"{setLabel}.{fieldLabel}";
+            return GameplayAttributeDrawer.GetDisplayLabel(attributeSetTypeName, SubclassTypeUtility.Resolve(attributeSetTypeName), fieldName);
         }
 
         // 예: "CharacterAttributeSet.Health (Target, Snapshot)". Modifier 요약과 같은 어트리뷰트 표기에 캡처 출처를 붙인다.

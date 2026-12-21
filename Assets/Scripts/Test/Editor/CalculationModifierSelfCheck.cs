@@ -187,11 +187,9 @@ namespace Test.Editor
             {
                 AbilitySystemComponent asc = go.AddComponent<AbilitySystemComponent>();
                 EnsureInitialized(asc);
-                asc.AddSpawnedAttribute(new CharacterAttributeSet
-                {
-                    Health = new AttributeData(100f, 100f),
-                    Stamina = new AttributeData(50f, 50f),
-                });
+                var characterSet = asc.AddSet<CharacterAttributeSet>();
+                characterSet.Health = new AttributeData(100f, 100f);
+                characterSet.Stamina = new AttributeData(50f, 50f);
 
                 GameplayEffectExecutionDefinition executionDefinition = withModifiers.Executions[0];
                 var execution = GameplayEffectCalculation.GetDefaultObject<GameplayEffectExecution>(executionDefinition.CalculationClass);

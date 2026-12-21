@@ -500,9 +500,8 @@ namespace Test.Editor
 
         private static void AddCharacterSet(AbilitySystemComponent asc, float health)
         {
-            CharacterAttributeSet attributeSet = new CharacterAttributeSet();
+            CharacterAttributeSet attributeSet = asc.AddSet<CharacterAttributeSet>();
             attributeSet.Health = new AttributeData(health, health);
-            asc.AddSpawnedAttribute(attributeSet);
         }
 
         private static GameplayModifier MakeModifier(GameplayAttributeHandle handle, ScalableFloat magnitude)

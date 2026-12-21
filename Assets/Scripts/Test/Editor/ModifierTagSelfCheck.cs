@@ -622,9 +622,8 @@ namespace Test.Editor
 
         private static CharacterAttributeSet AddCharacterSet(AbilitySystemComponent asc, float health)
         {
-            CharacterAttributeSet attributeSet = new CharacterAttributeSet();
+            CharacterAttributeSet attributeSet = asc.AddSet<CharacterAttributeSet>();
             attributeSet.Health = new AttributeData(health, health);
-            asc.AddSpawnedAttribute(attributeSet);
             return attributeSet;
         }
 

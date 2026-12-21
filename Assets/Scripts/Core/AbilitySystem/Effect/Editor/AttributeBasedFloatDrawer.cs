@@ -1,4 +1,6 @@
+using Core.AbilitySystem.Attribute.Editor;
 using Core.AbilitySystem.Editor;
+using Core.Common;
 using Core.Common.Editor;
 using UnityEditor;
 using UnityEngine;
@@ -12,9 +14,10 @@ namespace Core.AbilitySystem.Effect.Editor
         private const string Title = "Attribute Based";
 
         // 캡처 대상(captureSource/attribute/snapshot)은 중첩된 backingAttribute(GameplayEffectAttributeCaptureDefinition) 안에 있다.
-        // Set/Attribute 팝업은 attribute(GameplayAttribute)의 전용 드로어가 2행으로 그린다.
+        // attribute(GameplayAttribute)는 그 전용 드로어가 선택 버튼 한 줄로 그린다.
         private const string CaptureSourceName = "_backingAttribute._captureSource";
         private const string AttributeName = "_backingAttribute._attribute";
+        private const string AttributeSetTypeName = "_backingAttribute._attribute._attributeSetTypeName";
         private const string AttributeFieldName = "_backingAttribute._attribute._fieldName";
         private const string SnapshotName = "_backingAttribute._snapshot";
         private const string CaptureValueTypeName = "_captureValueType";
@@ -36,11 +39,12 @@ namespace Core.AbilitySystem.Effect.Editor
         public static string GetSummary(SerializedProperty property)
         {
             SerializedProperty captureSource = property.FindPropertyRelative(CaptureSourceName);
+            SerializedProperty setTypeName = property.FindPropertyRelative(AttributeSetTypeName);
             SerializedProperty fieldName = property.FindPropertyRelative(AttributeFieldName);
             SerializedProperty coefficient = property.FindPropertyRelative(CoefficientName);
 
             string sourceLabel = captureSource.enumDisplayNames[captureSource.enumValueIndex];
-            string fieldLabel = string.IsNullOrEmpty(fieldName.stringValue) ? "(Attribute 미지정)" : fieldName.stringValue;
+            string fieldLabel = GameplayAttributeDrawer.GetFieldLabel(SubclassTypeUtility.Resolve(setTypeName.stringValue), fieldName.stringValue);
             return $"{sourceLabel} {fieldLabel} × {ScalableFloatDrawer.GetSummary(coefficient)}";
         }
 
@@ -49,7 +53,7 @@ namespace Core.AbilitySystem.Effect.Editor
             return new[]
             {
                 new FoldoutRows.Row(property.FindPropertyRelative(CaptureSourceName), new GUIContent("Capture From")),
-                new FoldoutRows.Row(property.FindPropertyRelative(AttributeName), GUIContent.none),
+                new FoldoutRows.Row(property.FindPropertyRelative(AttributeName), new GUIContent("Attribute")),
                 new FoldoutRows.Row(property.FindPropertyRelative(SnapshotName), new GUIContent("Snapshot", "true면 캡처(적용) 시점 값을 고정, false면 조회 시점 라이브 값")),
                 new FoldoutRows.Row(property.FindPropertyRelative(CaptureValueTypeName), new GUIContent("Value Type")),
                 new FoldoutRows.Row(property.FindPropertyRelative(CoefficientName), new GUIContent("Coefficient")),

@@ -271,7 +271,24 @@ namespace Core.AbilitySystem
             return abilityInstance;
         }
 
+        /// <summary>T(또는 그 파생) Set이 이미 등록돼 있으면 그 Set을, 없으면 T를 만들어 등록하고 반환한다. 등록이 거부되면(<see cref="AddSpawnedAttribute"/>) null.</summary>
+        /// <remarks>UE: UAbilitySystemComponent::AddSet</remarks>
+        public T AddSet<T>() where T : AttributeSet, new()
+        {
+            foreach (AttributeSet registered in _spawnedAttributeSets)
+            {
+                if (registered is T existing)
+                {
+                    return existing;
+                }
+            }
+
+            var attributeSet = new T();
+            return AddSpawnedAttribute(attributeSet) ? attributeSet : null;
+        }
+
         /// <summary>Set을 등록한다. 이미 등록된 인스턴스이거나, 이 Set의 어트리뷰트를 이미 등록된 다른 Set이 가지고 있으면 거부하고 false.</summary>
+        /// <remarks>UE: UAbilitySystemComponent::AddSpawnedAttribute</remarks>
         public bool AddSpawnedAttribute(AttributeSet attributeSet)
         {
             if (_spawnedAttributeSets.Contains(attributeSet))

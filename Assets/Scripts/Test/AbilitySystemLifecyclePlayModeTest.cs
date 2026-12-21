@@ -188,7 +188,7 @@ namespace Test
             GameObject cloneObject = Instantiate(source.gameObject);
             cloneObject.name = "Lifecycle_StackClone";
             var clone = cloneObject.GetComponent<AbilitySystemComponent>();
-            clone.AddSpawnedAttribute(new CharacterAttributeSet());
+            clone.AddSet<CharacterAttributeSet>();
             yield return null;
 
             Check("LS-1 스택 3인 GE를 가진 GameObject를 복제하면 복제본엔 GE가 없고(Speed 0) 원본은 스택 3 그대로(Speed 30)", CountEffects(clone, stacking) == 0 && Approx(Speed(clone), 0f) && source.GetCurrentStackCount(handle) == 3 && Approx(Speed(source), 30f));
@@ -374,7 +374,7 @@ namespace Test
             GameObject cloneObject = Instantiate(source.gameObject);
             cloneObject.name = "Lifecycle_TickClone";
             var clone = cloneObject.GetComponent<AbilitySystemComponent>();
-            clone.AddSpawnedAttribute(new CharacterAttributeSet());
+            clone.AddSet<CharacterAttributeSet>();
             cloneObject.SetActive(false);
 
             GameplayEffectAsset brief = MakeEffect(GameplayEffectType.Duration, MakeModifier(CharacterAttributeSet.SpeedAttribute, 5f));
@@ -842,7 +842,7 @@ namespace Test
         private static AbilitySystemComponent MakeAsc(string name)
         {
             var asc = new GameObject(name).AddComponent<AbilitySystemComponent>();
-            asc.AddSpawnedAttribute(new CharacterAttributeSet());
+            asc.AddSet<CharacterAttributeSet>();
             return asc;
         }
 

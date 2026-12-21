@@ -42,7 +42,8 @@ namespace Test
             }
 
             _asc = gameObject.AddComponent<AbilitySystemComponent>();
-            _asc.AddSpawnedAttribute(new CharacterAttributeSet { Health = new AttributeData(100f, 100f) });
+            var characterSet = _asc.AddSet<CharacterAttributeSet>();
+            characterSet.Health = new AttributeData(100f, 100f);
 
             yield return ExpiringGrantTurnsDependentOff(grantedTag);
             yield return InhibitedPeriodicDoesNotExecute(grantedTag);
