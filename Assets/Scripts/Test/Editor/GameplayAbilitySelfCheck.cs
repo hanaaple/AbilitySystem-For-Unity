@@ -761,8 +761,7 @@ namespace Test.Editor
             }
 
             GameplayAttributeHandle stamina = CharacterAttributeSet.StaminaAttribute;
-            var characterSet = new CharacterAttributeSet();
-            asc.AddSpawnedAttribute(characterSet);
+            var characterSet = asc.AddSet<CharacterAttributeSet>();
 
             GameplayEffectAsset costEffect = MakeInstantAddBaseEffect(stamina, -30f, created);
             GameplayEffectAsset cooldownEffect = MakeCooldownEffect(cooldownTag, 10f, created);
@@ -877,8 +876,7 @@ namespace Test.Editor
             GameplayTag blockedTag = BlockedTag.GetTag();
             GameplayAttributeHandle stamina = CharacterAttributeSet.StaminaAttribute;
             GameplayAttributeHandle speed = CharacterAttributeSet.SpeedAttribute;
-            var characterSet = new CharacterAttributeSet();
-            asc.AddSpawnedAttribute(characterSet);
+            var characterSet = asc.AddSet<CharacterAttributeSet>();
             asc.SetAttributeBaseValue(stamina, 50f);
             asc.SetAttributeBaseValue(speed, 0f);
 
@@ -937,8 +935,7 @@ namespace Test.Editor
 
             GameplayTag cooldownTag = CooldownTag.GetTag();
             GameplayAttributeHandle stamina = CharacterAttributeSet.StaminaAttribute;
-            var characterSet = new CharacterAttributeSet();
-            asc.AddSpawnedAttribute(characterSet);
+            var characterSet = asc.AddSet<CharacterAttributeSet>();
 
             GameplayEffectAsset costEffect = MakeInstantAddBaseEffect(stamina, -30f, created);
             GameplayEffectAsset cooldownEffect = MakeCooldownEffect(cooldownTag, 10f, created);
@@ -1063,11 +1060,11 @@ namespace Test.Editor
             asc.OnAbilityEnded += onEnded;
             asc.OnAbilityEndedWithData += onEndedWithData;
             asc.OnAbilityEndedWithData += onEndedHook;
-            var characterSet = new CharacterAttributeSet();
+            CharacterAttributeSet characterSet = null;
             try
             {
                 GameplayAttributeHandle stamina = CharacterAttributeSet.StaminaAttribute;
-                asc.AddSpawnedAttribute(characterSet);
+                characterSet = asc.AddSet<CharacterAttributeSet>();
 
                 GameplayEffectAsset costEffect = MakeInstantAddBaseEffect(stamina, -30f, created);
                 GameplayEffectAsset cooldownEffect = MakeCooldownEffect(cooldownTag, 10f, created);
@@ -1375,7 +1372,7 @@ namespace Test.Editor
             asc.OnAbilityFailed += onFailed;
             asc.OnAbilityEnded += onEnded;
             asc.OnAbilityEndedWithData += onEndedWithData;
-            var characterSet = new CharacterAttributeSet();
+            CharacterAttributeSet characterSet = null;
             try
             {
                 // 다른 어빌리티의 활성 중 태그가 발동 조건이 된다 — 스턴(차단)·버프(필요)
@@ -1463,7 +1460,7 @@ namespace Test.Editor
 
                 // 한 발동에서 두 번 커밋 — 두 번째는 쿨다운이 막는다
                 GameplayAttributeHandle stamina = CharacterAttributeSet.StaminaAttribute;
-                asc.AddSpawnedAttribute(characterSet);
+                characterSet = asc.AddSet<CharacterAttributeSet>();
                 GameplayEffectAsset costEffect = MakeInstantAddBaseEffect(stamina, -30f, created);
                 GameplayEffectAsset cooldownEffect = MakeCooldownEffect(cooldownTag, 10f, created);
                 GameplayAbilityAsset commitAsset = MakeAsset("QCommit", created);

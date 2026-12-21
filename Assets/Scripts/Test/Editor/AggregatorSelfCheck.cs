@@ -507,9 +507,8 @@ namespace Test.Editor
         // Base를 [0, 100]으로 막는 Set. aggregator 없는 경로(직접 Current)와 있는 경로(aggregator base) 둘 다 본다.
         private static void RunPreAttributeBaseChangeClampChecks(AbilitySystemComponent asc, Action<string, bool> check)
         {
-            ClampedAttributeSet attributeSet = new ClampedAttributeSet();
+            ClampedAttributeSet attributeSet = asc.AddSet<ClampedAttributeSet>();
             attributeSet.Health = new AttributeData(50f, 50f);
-            asc.AddSpawnedAttribute(attributeSet);
             GameplayAttributeHandle health = ClampedAttributeSet.HealthAttribute;
 
             SetBase(asc, health, -50f);
@@ -546,10 +545,9 @@ namespace Test.Editor
         // ── K. AttributeSet 훅 (TestAttributeSet) ──
         private static void RunAttributeSetHookChecks(AbilitySystemComponent asc, Action<string, bool> check)
         {
-            TestAttributeSet attributeSet = new TestAttributeSet();
+            TestAttributeSet attributeSet = asc.AddSet<TestAttributeSet>();
             attributeSet.Health = new AttributeData(100f, 100f);
             attributeSet.Damage = new AttributeData(0f, 0f);
-            asc.AddSpawnedAttribute(attributeSet);
             GameplayAttributeHandle health = TestAttributeSet.HealthAttribute;
             GameplayAttributeHandle damage = TestAttributeSet.DamageAttribute;
 
@@ -622,6 +620,9 @@ namespace Test.Editor
 
             InheritSiblingSet sibling = new InheritSiblingSet();
             check("어트리뷰트를 선언한 부모를 공유하는 두 번째 Set 등록 거부(에러 로그 1줄은 의도)", !asc.AddSpawnedAttribute(sibling));
+            check("AddSet도 같은 조건에서 거부하고 null(에러 로그 1줄은 의도)", asc.AddSet<InheritSiblingSet>() == null);
+            int setCount = asc.GetSpawnedAttributes().Count;
+            check("AddSet은 같은 타입 Set이 이미 있으면 새로 만들지 않고 그 Set을 반환", ReferenceEquals(asc.AddSet<InheritChildSet>(), child) && asc.GetSpawnedAttributes().Count == setCount);
             check("거부 뒤에도 부모 핸들은 먼저 등록된 Set을 가리킴 — Health 10", Approx(asc.GetAttributeCurrentValue(InheritBaseSet.HealthAttribute), 10f));
 
             asc.RemoveAttributeSet(sibling);
@@ -711,9 +712,8 @@ namespace Test.Editor
 
         private static void AddHealthSet(AbilitySystemComponent asc, float value)
         {
-            CharacterAttributeSet attributeSet = new CharacterAttributeSet();
+            CharacterAttributeSet attributeSet = asc.AddSet<CharacterAttributeSet>();
             attributeSet.Health = new AttributeData(value, value);
-            asc.AddSpawnedAttribute(attributeSet);
         }
 
         private static void SetBase(AbilitySystemComponent asc, GameplayAttributeHandle handle, float value)

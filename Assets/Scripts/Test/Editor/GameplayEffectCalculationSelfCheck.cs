@@ -136,7 +136,7 @@ namespace Test.Editor
             {
                 AbilitySystemComponent asc = go.AddComponent<AbilitySystemComponent>();
                 EnsureInitialized(asc);
-                asc.AddSpawnedAttribute(new CharacterAttributeSet());
+                asc.AddSet<CharacterAttributeSet>();
 
                 RunDefaultObjectChecks(logs, Check);
                 RunSpecChecks(asc, logs, Check);

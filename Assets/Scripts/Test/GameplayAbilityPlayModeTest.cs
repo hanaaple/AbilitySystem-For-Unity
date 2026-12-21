@@ -44,7 +44,9 @@ namespace Test
             }
 
             _asc = gameObject.AddComponent<AbilitySystemComponent>();
-            _asc.AddSpawnedAttribute(new CharacterAttributeSet { Stamina = new AttributeData(50f, 50f), Speed = new AttributeData(0f, 0f) });
+            var characterSet = _asc.AddSet<CharacterAttributeSet>();
+            characterSet.Stamina = new AttributeData(50f, 50f);
+            characterSet.Speed = new AttributeData(0f, 0f);
 
             GameplayEffectAsset costEffect = MakeInstantEffect(CharacterAttributeSet.StaminaAttribute, -30f);
             GameplayEffectAsset cooldownEffect = MakeCooldownEffect(cooldownTag);

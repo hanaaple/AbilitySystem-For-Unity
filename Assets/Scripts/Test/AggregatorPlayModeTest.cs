@@ -37,7 +37,7 @@ namespace Test
         private void Awake()
         {
             _asc = GetComponent<AbilitySystemComponent>();
-            _asc.AddSpawnedAttribute(new CharacterAttributeSet());
+            _asc.AddSet<CharacterAttributeSet>();
         }
 
         // GE 컨테이너가 ASC Awake에서 만들어지므로 초기 스탯 GE는 Start에서 적용한다
