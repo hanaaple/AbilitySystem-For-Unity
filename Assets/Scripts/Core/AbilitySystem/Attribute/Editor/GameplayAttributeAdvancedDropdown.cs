@@ -98,8 +98,8 @@ namespace Core.AbilitySystem.Attribute.Editor
             }
 
             IEnumerable<AdvancedDropdownItem> setHeaders = _setOrder.Keys.Select(setType => new SetHeaderItem(SubclassAdvancedDropdown.GetMenuItemName(setType), setType));
-            SubclassAdvancedDropdown.SetSearchableItems(this, root, CreateSearchItem, setHeaders.ToList());
-            SubclassAdvancedDropdown.SetSearchOrder(this, MatchSearchItem, _searchResultComparer);
+            AdvancedDropdownSearch.SetSearchableItems(this, root, CreateSearchItem, setHeaders.ToList());
+            AdvancedDropdownSearch.SetSearchOrder(this, MatchSearchItem, _searchResultComparer);
             return root;
         }
 
@@ -155,7 +155,7 @@ namespace Core.AbilitySystem.Attribute.Editor
             {
                 _matchedItems.Clear();
                 _startMatchedItems.Clear();
-                SubclassAdvancedDropdown.SelectSearchResult(_state, matched ? 0 : 1);
+                AdvancedDropdownSearch.SelectSearchResult(_state, matched ? 0 : 1);
             }
 
             if (matched)
