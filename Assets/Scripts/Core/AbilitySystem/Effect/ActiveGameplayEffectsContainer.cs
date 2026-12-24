@@ -31,6 +31,9 @@ namespace Core.AbilitySystem.Effect
         // Base 변경 API에 원인 인자가 없어 그 사이를 필드로 건넌다(dirty 전파가 동기라 성립).
         private GameplayEffectModCallbackData _currentModCallbackData;
 
+        // Tick이 도는 활성 GE 사본 — 주기 실행 콜백이 GE를 걸거나 지워 목록이 바뀔 수 있다.
+        private readonly List<ActiveGameplayEffect> _tickBuffer = new();
+
         // Tick에서 만료 핸들을 모으는 스크래치(순회 중 제거 방지).
         private readonly List<ActiveGameplayEffectHandle> _expiredEffects = new();
 
@@ -457,6 +460,7 @@ namespace Core.AbilitySystem.Effect
         /// <summary>
         /// 활성 이펙트의 주기 실행과 Duration 만료를 처리한다. <see cref="AbilitySystemTicker"/>가 프레임마다 ASC를 거쳐 부른다.
         /// 이펙트마다 적용(또는 지난 Tick) 뒤에 흐른 시간만 센다 — 같은 프레임에 이 Tick보다 먼저 적용된 이펙트는 0초가 흐른 것으로 본다.
+        /// Tick 도중 걸린 이펙트는 다음 Tick부터 처리하고, 아직 처리하지 않았는데 제거된 이펙트는 건너뛴다.
         /// </summary>
         public void Tick()
         {
@@ -467,9 +471,16 @@ namespace Core.AbilitySystem.Effect
 
             double worldTime = GetWorldTime();
             _expiredEffects.Clear();
+            _tickBuffer.Clear();
+            _tickBuffer.AddRange(_activeGameplayEffects.Values);
 
-            foreach (ActiveGameplayEffect active in _activeGameplayEffects.Values)
+            foreach (ActiveGameplayEffect active in _tickBuffer)
             {
+                if (!_activeGameplayEffects.ContainsKey(active.Handle))
+                {
+                    continue;
+                }
+
                 GameplayEffectAsset def = active.Spec.Definition;
 
                 // 다음 실행 시각을 절대값으로 예약하고 그 시각을 넘으면 실행한다 — 경과를 쌓지 않아 경계가 오차에 흔들리지 않는다.
@@ -483,10 +494,14 @@ namespace Core.AbilitySystem.Effect
                     {
                         InternalExecutePeriodicGameplayEffect(active);
                     }
+
+                    if (!_activeGameplayEffects.ContainsKey(active.Handle))
+                    {
+                        continue;
+                    }
                 }
 
-                // 만료 시각을 지났거나 그 시각과 거의 같으면 만료(UE: CheckDuration의 IsNearlyZero).
-                if (def.Type == GameplayEffectType.Duration && active.GetEndTime() - worldTime <= ExpirationTolerance)
+                if (IsDurationExpired(active, worldTime))
                 {
                     if (def.StackExpirationPolicy == GameplayEffectStackingExpirationPolicy.RefreshDuration)
                     {
@@ -499,10 +514,20 @@ namespace Core.AbilitySystem.Effect
                 }
             }
 
+            _tickBuffer.Clear();
+
             foreach (ActiveGameplayEffectHandle expired in _expiredEffects)
             {
                 ExpireActiveGameplayEffect(expired, worldTime);
             }
+        }
+
+        /// <summary>Duration GE가 만료 시각을 지났거나 그 시각과 거의 같은지.</summary>
+        /// <remarks>UE: FActiveGameplayEffectsContainer::CheckDuration의 IsNearlyZero 판정</remarks>
+        private static bool IsDurationExpired(ActiveGameplayEffect active, double worldTime)
+        {
+            GameplayEffectAsset def = active.Spec.Definition;
+            return def.Type == GameplayEffectType.Duration && active.GetEndTime() - worldTime <= ExpirationTolerance;
         }
 
         /// <summary>
@@ -513,7 +538,9 @@ namespace Core.AbilitySystem.Effect
         private void ExpireActiveGameplayEffect(ActiveGameplayEffectHandle handle, double worldTime)
         {
             ActiveGameplayEffect active = GetActiveGameplayEffect(handle);
-            if (active == null)
+
+            // 같은 Tick에 먼저 만료된 GE의 콜백이 이 GE를 지웠거나 지속 시간을 갱신했을 수 있다.
+            if (active == null || !IsDurationExpired(active, worldTime))
             {
                 return;
             }
