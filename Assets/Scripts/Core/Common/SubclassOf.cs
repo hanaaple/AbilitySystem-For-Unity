@@ -10,6 +10,9 @@ namespace Core.Common
     /// <remarks>UE: TSubclassOf</remarks>
     [Serializable]
     public struct SubclassOf<TBase> : ISerializationCallbackReceiver
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         [SerializeField] private string _typeName;
 
@@ -26,6 +29,31 @@ namespace Core.Common
             _typeName = typeName;
             _type = Resolve(typeName);
         }
+
+#if UNITY_EDITOR
+        /// <summary>타입 이름이 있는데 해석에 실패했거나 추상이면 오류 — 인스턴스를 만들 수 없다. 비었으면 검사하지 않는다(꼭 골라야 하는지는 쓰는 쪽이 정한다).</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            if (IsEmpty)
+            {
+                return DataValidationResult.NotValidated;
+            }
+
+            if (_type == null)
+            {
+                context.AddError($"{pathName}: 클래스 '{_typeName}'를 찾지 못했다. {typeof(TBase).Name} 자신이나 그 하위 타입이어야 한다.");
+                return DataValidationResult.Invalid;
+            }
+
+            if (_type.IsAbstract)
+            {
+                context.AddError($"{pathName}: '{_type.Name}'는 추상 클래스라 인스턴스를 만들 수 없다.");
+                return DataValidationResult.Invalid;
+            }
+
+            return DataValidationResult.Valid;
+        }
+#endif
 
         void ISerializationCallbackReceiver.OnBeforeSerialize()
         {

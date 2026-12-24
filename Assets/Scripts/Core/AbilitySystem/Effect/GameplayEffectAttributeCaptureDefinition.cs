@@ -1,5 +1,6 @@
 using System;
 using Core.AbilitySystem.Attribute;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Effect
@@ -10,6 +11,9 @@ namespace Core.AbilitySystem.Effect
     /// </summary>
     [Serializable]
     public struct GameplayEffectAttributeCaptureDefinition : IEquatable<GameplayEffectAttributeCaptureDefinition>
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         [SerializeField] private AttributeCaptureSource _captureSource;
         [SerializeField] private GameplayAttribute _attribute;
@@ -62,5 +66,19 @@ namespace Core.AbilitySystem.Effect
         {
             return _captureSource == other._captureSource && _attribute.Equals(other._attribute) && _snapshot == other._snapshot;
         }
+
+#if UNITY_EDITOR
+        /// <summary>캡처할 어트리뷰트가 골라져 있고 찾을 수 있는지.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            if (_attribute.IsEmpty)
+            {
+                context.AddError($"{pathName}.Attribute: 캡처할 어트리뷰트가 비었다.");
+                return DataValidationResult.Invalid;
+            }
+
+            return _attribute.IsDataValid(context, $"{pathName}.Attribute");
+        }
+#endif
     }
 }

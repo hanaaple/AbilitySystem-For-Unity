@@ -1,5 +1,6 @@
 using System;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Effect
@@ -11,6 +12,9 @@ namespace Core.AbilitySystem.Effect
     /// <remarks>UE: FInheritedTagContainer</remarks>
     [Serializable]
     public class InheritedTagContainer
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         [Tooltip("물려받은 태그 − Removed + Added. 직접 고치지 않는다(편집하면 다시 계산된다). 부모 GE가 없으면 Added에서 Removed와 정확히 같은 태그를 뺀 것.")]
         [SerializeField] private GameplayTagContainer _combinedTags = new();
@@ -94,5 +98,14 @@ namespace Core.AbilitySystem.Effect
             _removed.AddTag(tagToRemove);
             _combinedTags.RemoveTag(tagToRemove);
         }
+
+#if UNITY_EDITOR
+        /// <summary>더하고 빼는 태그가 모두 등록돼 있는지.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = _added.IsDataValid(context, $"{pathName}.Added");
+            return result.Combine(_removed.IsDataValid(context, $"{pathName}.Removed"));
+        }
+#endif
     }
 }

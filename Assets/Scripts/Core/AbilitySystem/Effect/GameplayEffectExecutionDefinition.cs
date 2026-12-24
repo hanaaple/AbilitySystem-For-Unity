@@ -9,6 +9,9 @@ namespace Core.AbilitySystem.Effect
     /// <remarks>UE: FGameplayEffectExecutionDefinition</remarks>
     [Serializable]
     public class GameplayEffectExecutionDefinition
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         [SerializeField] private SubclassOf<GameplayEffectExecution> _calculationClass;
 
@@ -21,5 +24,24 @@ namespace Core.AbilitySystem.Effect
         internal bool HasCalculationClassName => !_calculationClass.IsEmpty;
 
         public IReadOnlyList<GameplayEffectExecutionScopedModifierInfo> CalculationModifiers => _calculationModifiers;
+
+#if UNITY_EDITOR
+        /// <summary>계산 클래스와 Calculation Modifier들을 검사한다. 계산 클래스는 비어 있어도 된다.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = _calculationClass.IsDataValid(context, $"{pathName}.CalculationClass");
+
+            for (int i = 0; i < _calculationModifiers.Count; i++)
+            {
+                GameplayEffectExecutionScopedModifierInfo calculationModifier = _calculationModifiers[i];
+                if (calculationModifier != null)
+                {
+                    result = result.Combine(calculationModifier.IsDataValid(context, $"{pathName}.CalculationModifiers[{i}]"));
+                }
+            }
+
+            return result;
+        }
+#endif
     }
 }

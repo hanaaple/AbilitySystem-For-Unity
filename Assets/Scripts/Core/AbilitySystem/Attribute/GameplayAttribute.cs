@@ -1,4 +1,5 @@
 using System;
+using Core.Common;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -9,6 +10,9 @@ namespace Core.AbilitySystem.Attribute
     /// </summary>
     [Serializable]
     public struct GameplayAttribute : IEquatable<GameplayAttribute>
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         [SerializeField] [FormerlySerializedAs("attributeSetTypeName")] private string _attributeSetTypeName;
         [SerializeField] [FormerlySerializedAs("fieldName")] private string _fieldName;
@@ -67,5 +71,31 @@ namespace Core.AbilitySystem.Attribute
         {
             return _attributeSetTypeName == other._attributeSetTypeName && _fieldName == other._fieldName;
         }
+
+#if UNITY_EDITOR
+        /// <summary>문자열이 있는데 AttributeSet 타입이나 필드를 찾지 못하면 오류. 비었으면 검사하지 않는다(꼭 골라야 하는지는 쓰는 쪽이 정한다).</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            if (IsEmpty)
+            {
+                return DataValidationResult.NotValidated;
+            }
+
+            var type = Type.GetType(_attributeSetTypeName);
+            if (type == null)
+            {
+                context.AddError($"{pathName}: AttributeSet 타입 '{_attributeSetTypeName}'을 찾지 못했다.");
+                return DataValidationResult.Invalid;
+            }
+
+            if (!GameplayAttributeHandle.TryCreate(type, _fieldName, out _))
+            {
+                context.AddError($"{pathName}: '{type.Name}'에 어트리뷰트 필드 '{_fieldName}'가 없다.");
+                return DataValidationResult.Invalid;
+            }
+
+            return DataValidationResult.Valid;
+        }
+#endif
     }
 }

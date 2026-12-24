@@ -75,6 +75,25 @@ namespace Core.AbilitySystem.GameplayEffectComponents
             return _ongoingTagRequirements.RequirementsMet(ownedTags);
         }
 
+#if UNITY_EDITOR
+        /// <remarks>UE: UTargetTagRequirementsGameplayEffectComponent::IsDataValid</remarks>
+        public override DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = base.IsDataValid(context, pathName);
+
+            GameplayEffectAsset owner = GetOwner();
+            if (owner != null && owner.Type == GameplayEffectType.Instant && !_ongoingTagRequirements.IsEmpty())
+            {
+                context.AddError($"{pathName}: Instant GE인데 Ongoing 태그 조건이 있다 — 활성으로 남지 않아 쓰이지 않는다.");
+                result = DataValidationResult.Invalid;
+            }
+
+            result = result.Combine(_applicationTagRequirements.IsDataValid(context, $"{pathName}.ApplicationTagRequirements"));
+            result = result.Combine(_ongoingTagRequirements.IsDataValid(context, $"{pathName}.OngoingTagRequirements"));
+            return result.Combine(_removalTagRequirements.IsDataValid(context, $"{pathName}.RemovalTagRequirements"));
+        }
+#endif
+
         /// <remarks>UE: UTargetTagRequirementsGameplayEffectComponent::OnGameplayEffectRemoved</remarks>
         private void OnGameplayEffectRemoved(AbilitySystemComponent asc, List<(GameplayTag Tag, OnGameplayEffectTagCountChanged Callback)> boundEvents)
         {

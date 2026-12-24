@@ -21,6 +21,14 @@ namespace Core.AbilitySystem.GameplayEffectComponents
             SetAndApplyAssetTagChanges(_inheritableAssetTags);
         }
 
+#if UNITY_EDITOR
+        public override DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = base.IsDataValid(context, pathName);
+            return result.Combine(_inheritableAssetTags.IsDataValid(context, $"{pathName}.InheritableAssetTags"));
+        }
+#endif
+
         /// <summary>설정된 Asset Tags 묶음.</summary>
         /// <remarks>UE: UAssetTagsGameplayEffectComponent::GetConfiguredAssetTagChanges</remarks>
         public InheritedTagContainer GetConfiguredAssetTagChanges()

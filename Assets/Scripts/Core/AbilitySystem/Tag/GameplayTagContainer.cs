@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Tag
@@ -8,6 +9,9 @@ namespace Core.AbilitySystem.Tag
     /// <summary>여러 <see cref="GameplayTag"/>를 담는 컨테이너. 소유 태그 집합·다중 매칭 질의의 단위. 명시 태그와 그 부모 태그를 함께 들고 있어 계층 매칭을 트리 탐색 없이 한다.</summary>
     [Serializable]
     public class GameplayTagContainer : IReadOnlyGameplayTagContainer, IEquatable<GameplayTagContainer>, ISerializationCallbackReceiver
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         // 에디터 드로어가 이 직렬화 필드 이름으로 읽고 쓴다. 이름을 바꾸면 GameplayTagPropertyHandle도 바꿔야 한다.
         [SerializeField] private List<GameplayTag> _gameplayTags = new();
@@ -504,6 +508,20 @@ namespace Core.AbilitySystem.Tag
                 manager.ExtractParentTags(tag, _parentTags);
             }
         }
+
+#if UNITY_EDITOR
+        /// <summary>담긴 태그가 모두 등록돼 있는지.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = DataValidationResult.NotValidated;
+            foreach (GameplayTag gameplayTag in _gameplayTags)
+            {
+                result = result.Combine(gameplayTag.IsDataValid(context, pathName));
+            }
+
+            return result;
+        }
+#endif
 
         void ISerializationCallbackReceiver.OnBeforeSerialize()
         {

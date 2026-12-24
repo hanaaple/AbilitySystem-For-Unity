@@ -9,6 +9,9 @@ namespace Core.AbilitySystem.Effect
     /// <remarks>UE: FGameplayEffectModifierMagnitude</remarks>
     [Serializable]
     public struct GameplayEffectModifierMagnitude
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         [SerializeField] private MagnitudeCalculationType _magnitudeCalculationType;
 
@@ -165,5 +168,41 @@ namespace Core.AbilitySystem.Effect
 
             return outCaptureDefinitions;
         }
+
+#if UNITY_EDITOR
+        /// <summary>고른 계산 방식의 설정을 검사해 문제를 <paramref name="context"/>에 넣는다.</summary>
+        /// <remarks>UE: FGameplayEffectModifierMagnitude::IsDataValid</remarks>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            switch (_magnitudeCalculationType)
+            {
+                case MagnitudeCalculationType.ScalableFloat:
+                {
+                    return _scalableFloatMagnitude.IsDataValid(context, $"{pathName}.ScalableFloatMagnitude");
+                }
+
+                case MagnitudeCalculationType.AttributeBased:
+                {
+                    return _attributeBasedMagnitude?.IsDataValid(context, $"{pathName}.AttributeBasedMagnitude") ?? DataValidationResult.NotValidated;
+                }
+
+                case MagnitudeCalculationType.CustomCalculationClass:
+                {
+                    return _customMagnitude?.IsDataValid(context, $"{pathName}.CustomMagnitude") ?? DataValidationResult.NotValidated;
+                }
+
+                // 값을 넣었는지는 적용할 때만 알 수 있어, 키 태그만 검사한다
+                case MagnitudeCalculationType.SetByCaller:
+                {
+                    return _setByCallerMagnitude.IsDataValid(context, $"{pathName}.SetByCallerMagnitude");
+                }
+
+                default:
+                {
+                    return DataValidationResult.Valid;
+                }
+            }
+        }
+#endif
     }
 }

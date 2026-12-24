@@ -9,6 +9,9 @@ namespace Core.AbilitySystem.Tag
     /// <summary>계층 문자열(예: <c>Status.Debuff.Stun</c>)로 표현되는 태그 식별자. 등록된 태그만 얻을 수 있다 — 이름으로는 <see cref="RequestGameplayTag(string)"/>, 코드 정의로는 <see cref="NativeGameplayTag"/>를 거친다.</summary>
     [Serializable]
     public struct GameplayTag : IEquatable<GameplayTag>
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         /// <summary>빈 태그(이름 없음). 루트 센티널처럼 태그가 없음을 나타낼 때 돌려준다.</summary>
         /// <remarks>UE: FGameplayTag::EmptyTag</remarks>
@@ -247,6 +250,25 @@ namespace Core.AbilitySystem.Tag
             int dotIndex = rawTag.LastIndexOf('.');
             return dotIndex < 0 ? _name : new InternedName(rawTag.Substring(dotIndex + 1));
         }
+
+#if UNITY_EDITOR
+        /// <summary>이름이 있는데 등록되지 않은 태그면 오류 — 매칭에 쓸 수 없다. 빈 태그는 검사하지 않는다.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            if (!IsValid())
+            {
+                return DataValidationResult.NotValidated;
+            }
+
+            if (GameplayTagsManager.Get().FindTagNode(this) == null)
+            {
+                context.AddError($"{pathName}: 미등록 태그 '{this}'. 태그 목록에 없어 매칭에 쓸 수 없다.");
+                return DataValidationResult.Invalid;
+            }
+
+            return DataValidationResult.Valid;
+        }
+#endif
 
         // 등록 여부를 확인하지 않는 생성 통로라 매니저(트리 구성·조회)만 쓴다.
         // internal이 막는 경계는 Core 어셈블리 밖이다. Core 안에서는 위 약속에 기댄다.

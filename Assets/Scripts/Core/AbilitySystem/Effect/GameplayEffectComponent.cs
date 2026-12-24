@@ -1,4 +1,5 @@
 using System;
+using Core.Common;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -10,6 +11,9 @@ namespace Core.AbilitySystem.Effect
     /// <remarks>UE: UGameplayEffectComponent</remarks>
     [Serializable]
     public abstract class GameplayEffectComponent
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         // 담고 있는 GE가 OnGameplayEffectChanged 때마다 넣는다. 직렬화하지 않아야 Component를 다른 GE로 복사해도 옛 GE를 가리키지 않는다
         [NonSerialized] private GameplayEffectAsset _owner;
@@ -45,6 +49,35 @@ namespace Core.AbilitySystem.Effect
         public virtual void OnGameplayEffectChanged()
         {
         }
+
+#if UNITY_EDITOR
+        /// <summary>이 Component의 설정을 담고 있는 GE와 함께 검사해 문제를 <paramref name="context"/>에 넣는다. 기본은 같은 타입이 GE에 둘 이상인지 본다. 하위 클래스는 base를 부르고 자기 검사를 더한다.</summary>
+        /// <remarks>UE: UGameplayEffectComponent::IsDataValid</remarks>
+        public virtual DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            GameplayEffectAsset owner = GetOwner();
+            if (owner == null)
+            {
+                context.AddError($"{pathName}: 담고 있는 GE가 없다.");
+                return DataValidationResult.Invalid;
+            }
+
+            GameplayEffectComponent firstComponentOfThisType = owner.FindComponent(GetType());
+            if (firstComponentOfThisType == null)
+            {
+                context.AddError($"{pathName}: 담고 있는 GE '{owner.name}'의 Component 목록에 없다.");
+                return DataValidationResult.Invalid;
+            }
+
+            if (firstComponentOfThisType != this)
+            {
+                context.AddError($"{pathName}: {GetType().Name}이 GE에 둘 이상 있다.");
+                return DataValidationResult.Invalid;
+            }
+
+            return DataValidationResult.Valid;
+        }
+#endif
 
         /// <summary>이 Component를 담고 있는 GE.</summary>
         /// <remarks>UE: UGameplayEffectComponent::GetOwner</remarks>

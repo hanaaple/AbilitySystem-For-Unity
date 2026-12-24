@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Core.AbilitySystem.Tag;
 using Core.Common;
@@ -10,6 +11,9 @@ namespace Core.AbilitySystem.Effect
     /// <summary>GE의 정적 정의(무엇을·얼마나·어떻게 적용할지)를 담는 데이터 에셋. 런타임 적용 시 이 에셋으로부터 <see cref="GameplayEffectSpec"/>이 만들어진다.</summary>
     [CreateAssetMenu(menuName = "Ability System/Gameplay Effect", fileName = "GE_New")]
     public sealed class GameplayEffectAsset : ScriptableObject
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         // 커브가 걸리면 레벨마다 주기가 달라 에디터에서 정할 수 없으므로, 주기 설정의 표시 여부는 Value로만 판단한다
         private const string PeriodValuePath = nameof(_period) + "._value";
@@ -145,6 +149,62 @@ namespace Core.AbilitySystem.Effect
         {
             OnGameplayEffectChanged();
         }
+
+        /// <summary>GE 설정을 검사해 문제를 <paramref name="context"/>에 넣는다 — 지속 시간·주기·modifier·Execution·Component가 각자 검사하고, 여기서는 스택 설정 조합을 본다. 알리기만 하고 적용은 막지 않는다.</summary>
+        /// <remarks>UE: UGameplayEffect::IsDataValid</remarks>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = DataValidationResult.NotValidated;
+
+            if (_type == GameplayEffectType.Duration)
+            {
+                result = result.Combine(_durationMagnitude.IsDataValid(context, $"{pathName}.DurationMagnitude"));
+                result = result.Combine(_maxDurationMagnitude.IsDataValid(context, $"{pathName}.MaxDurationMagnitude"));
+            }
+
+            result = result.Combine(_period.IsDataValid(context, $"{pathName}.Period"));
+
+            for (int i = 0; i < (_modifiers?.Count ?? 0); i++)
+            {
+                result = result.Combine(_modifiers[i].IsDataValid(context, $"{pathName}.Modifiers[{i}]"));
+            }
+
+            for (int i = 0; i < _executions.Count; i++)
+            {
+                GameplayEffectExecutionDefinition execution = _executions[i];
+                if (execution != null)
+                {
+                    result = result.Combine(execution.IsDataValid(context, $"{pathName}.Executions[{i}]"));
+                }
+            }
+
+            for (int i = 0; i < _gameplayEffectComponents.Count; i++)
+            {
+                GameplayEffectComponent gameplayEffectComponent = _gameplayEffectComponents[i];
+                if (gameplayEffectComponent != null)
+                {
+                    result = result.Combine(gameplayEffectComponent.IsDataValid(context, $"{pathName}.Components[{i}]"));
+                }
+                else
+                {
+                    context.AddWarning($"{pathName}.Components[{i}]: 빈 칸 — Component 타입을 고르지 않았다.");
+                }
+            }
+
+            if (_type == GameplayEffectType.Duration && _stackingType != GameplayEffectStackingType.None
+                && _stackDurationRefreshPolicy == GameplayEffectStackingDurationPolicy.ExtendDuration && _stackExpirationPolicy != GameplayEffectStackingExpirationPolicy.ClearEntireStack)
+            {
+                context.AddWarning($"{pathName}: Duration Refresh가 ExtendDuration인데 Expiration이 ClearEntireStack이 아니면, 스택 하나가 만료될 때 지속 시간을 늘어난 총 지속 시간으로 다시 시작한다.");
+            }
+
+            // Instant에서는 Stacking 설정이 숨겨지므로, 다른 타입일 때 정해 둔 값이 남은 경우다
+            if (_type == GameplayEffectType.Instant && _stackingType != GameplayEffectStackingType.None)
+            {
+                context.AddWarning($"{pathName}: Instant GE는 스택되지 않는다 — 숨겨진 Stacking Type 값이 None이 아니다.");
+            }
+
+            return result;
+        }
 #endif
 
         /// <summary>캐시 태그를 비우고 각 GE Component에서 다시 모은다.</summary>
@@ -221,6 +281,21 @@ namespace Core.AbilitySystem.Effect
                     gameplayEffectComponent.OnGameplayEffectApplied(activeGameplayEffectsContainer, spec);
                 }
             }
+        }
+
+        /// <summary>이 타입(또는 하위 타입)인 첫 Component. 없으면 null.</summary>
+        /// <remarks>UE: UGameplayEffect::FindComponent</remarks>
+        public GameplayEffectComponent FindComponent(Type componentClass)
+        {
+            foreach (GameplayEffectComponent gameplayEffectComponent in _gameplayEffectComponents)
+            {
+                if (gameplayEffectComponent != null && componentClass.IsInstanceOfType(gameplayEffectComponent))
+                {
+                    return gameplayEffectComponent;
+                }
+            }
+
+            return null;
         }
 
         /// <summary>이 GE 자체가 가진 태그(대상에게 부여하지 않음). 반환값을 수정하지 않는다.</summary>

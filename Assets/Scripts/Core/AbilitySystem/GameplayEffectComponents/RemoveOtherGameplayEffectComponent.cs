@@ -39,5 +39,32 @@ namespace Core.AbilitySystem.GameplayEffectComponents
                 activeGameplayEffectsContainer.RemoveActiveEffects(mutableRemoveQuery);
             }
         }
+
+#if UNITY_EDITOR
+        /// <remarks>UE: URemoveOtherGameplayEffectComponent::IsDataValid</remarks>
+        public override DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = base.IsDataValid(context, pathName);
+
+            // 적용할 때 한 번 지우는 Component라, 주기마다 다시 지우려면 Ongoing 태그 조건을 써야 한다
+            GameplayEffectAsset owner = GetOwner();
+            if (owner != null && owner.Type != GameplayEffectType.Instant && owner.Period.Value > 0f)
+            {
+                context.AddError($"{pathName}: 주기형 GE다. 이 Component 대신 TargetTagRequirements의 Ongoing 태그 조건을 쓴다.");
+                result = DataValidationResult.Invalid;
+            }
+
+            for (int i = 0; i < _removeGameplayEffectQueries.Count; i++)
+            {
+                GameplayEffectQuery query = _removeGameplayEffectQueries[i];
+                if (query != null)
+                {
+                    result = result.Combine(query.IsDataValid(context, $"{pathName}.RemoveGameplayEffectQueries[{i}]"));
+                }
+            }
+
+            return result;
+        }
+#endif
     }
 }

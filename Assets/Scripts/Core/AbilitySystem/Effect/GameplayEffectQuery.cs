@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Core.AbilitySystem.Attribute;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -11,6 +12,9 @@ namespace Core.AbilitySystem.Effect
     /// <remarks>UE: FGameplayEffectQuery</remarks>
     [Serializable]
     public class GameplayEffectQuery
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         [Tooltip("GE의 Asset Tags와 Granted Tags를 합친 것에 대어 본다.")]
         [SerializeField] private GameplayTagQuery _owningTagQuery;
@@ -279,6 +283,18 @@ namespace Core.AbilitySystem.Effect
         {
             return new GameplayEffectQuery { _sourceTagQuery = GameplayTagQuery.MakeQueryMatchNoTags(inTags) };
         }
+
+#if UNITY_EDITOR
+        /// <summary>태그 쿼리의 태그가 모두 등록돼 있는지, 지정한 어트리뷰트를 찾을 수 있는지.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = _owningTagQuery.IsDataValid(context, $"{pathName}.OwningTagQuery");
+            result = result.Combine(_effectTagQuery.IsDataValid(context, $"{pathName}.EffectTagQuery"));
+            result = result.Combine(_sourceTagQuery.IsDataValid(context, $"{pathName}.SourceTagQuery"));
+            result = result.Combine(_sourceAggregateTagQuery.IsDataValid(context, $"{pathName}.SourceAggregateTagQuery"));
+            return result.Combine(_modifyingAttribute.IsDataValid(context, $"{pathName}.ModifyingAttribute"));
+        }
+#endif
 
         private static bool ModifiesAttribute(GameplayEffectSpec spec, GameplayAttribute attribute)
         {
