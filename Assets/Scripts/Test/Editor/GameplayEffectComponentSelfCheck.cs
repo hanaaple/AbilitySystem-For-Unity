@@ -92,6 +92,7 @@ namespace Test.Editor
                 RunStackInhibitChecks(asc, grantedTag, Check);
                 RunFinalPeriodicExecutionChecks(asc, Check);
                 RunRemoveBySourceEffectChecks(asc, grantedTag, Check);
+                RunTickModificationChecks(Check);
             }
             catch (Exception e)
             {
@@ -830,6 +831,190 @@ namespace Test.Editor
             UnityEngine.Object.DestroyImmediate(neverReset);
             UnityEngine.Object.DestroyImmediate(resetNoExec);
             UnityEngine.Object.DestroyImmediate(limitedReset);
+        }
+
+        // ── TM. Tick 도중 콜백이 같은 ASC의 활성 GE 목록을 바꿀 때 ──
+        // 먼저 건 GE의 주기 실행 콜백에서 목록을 바꾸고, 나중에 건 GE가 같은 Tick에 처리되는지 본다. 처리 순서를 고정하려고 케이스마다 새 ASC를 쓴다.
+        private static void RunTickModificationChecks(Action<string, bool> check)
+        {
+            GameplayAttributeHandle health = CharacterAttributeSet.HealthAttribute;
+            var created = new List<UnityEngine.Object>();
+
+            AbilitySystemComponent MakeAsc()
+            {
+                GameObject go = new GameObject("GameplayEffectComponentSelfCheck_TickTemp");
+                created.Add(go);
+                AbilitySystemComponent asc = go.AddComponent<AbilitySystemComponent>();
+                EnsureInitialized(asc);
+                AddCharacterSet(asc, 100f);
+                return asc;
+            }
+
+            GameplayEffectAsset MakePeriodic(float magnitude)
+            {
+                GameplayEffectAsset ge = MakePeriodicEffect(GameplayEffectType.Infinite, Array.Empty<GameplayEffectComponent>(), MakeModifier(health, magnitude));
+                SetPrivateField(ge, "_executePeriodicEffectOnApplication", false);
+                created.Add(ge);
+                return ge;
+            }
+
+            GameplayEffectAsset MakeTimed(float duration)
+            {
+                GameplayEffectAsset ge = MakeGameplayEffect(GameplayEffectType.Duration, Array.Empty<GameplayEffectComponent>());
+                SetPrivateField(ge, "_durationMagnitude", MakeScalableMagnitude(duration));
+                created.Add(ge);
+                return ge;
+            }
+
+            string TryAdvance(AbilitySystemComponent asc, float seconds)
+            {
+                try
+                {
+                    AdvanceTime(GetContainer(asc), seconds);
+                    return "없음";
+                }
+                catch (Exception e)
+                {
+                    return e.GetType().Name;
+                }
+            }
+
+            try
+            {
+                GameplayEffectAsset first = MakePeriodic(10f);
+                GameplayEffectAsset second = MakePeriodic(1f);
+                GameplayEffectAsset added = MakeTimed(100f);
+
+                AbilitySystemComponent addAsc = MakeAsc();
+                addAsc.ApplyGameplayEffectToSelf(first);
+                addAsc.ApplyGameplayEffectToSelf(second);
+                addAsc.OnPeriodicGameplayEffectExecuteOnSelf += (_, spec, _) =>
+                {
+                    if (spec.Definition == first)
+                    {
+                        addAsc.ApplyGameplayEffectToSelf(added);
+                    }
+                };
+                string addException = TryAdvance(addAsc, 1.1f);
+                check($"TM-1 주기 실행 이벤트에서 GE를 걸면 → 예외 없이 걸리고 뒤 GE도 같은 Tick에 실행(Base 111) (관측 예외 {addException}, Base {addAsc.GetAttributeBaseValue(health)}, 걸린 GE {CountActive(addAsc, added)})", addException == "없음" && Approx(addAsc.GetAttributeBaseValue(health), 111f) && CountActive(addAsc, added) == 1);
+
+                AbilitySystemComponent valueAsc = MakeAsc();
+                valueAsc.ApplyGameplayEffectToSelf(first);
+                valueAsc.ApplyGameplayEffectToSelf(second);
+                GameplayAttributeValueChangeEvent healthChange = valueAsc.GetGameplayAttributeValueChangeDelegate(health);
+                healthChange.OnValueChange += _ => valueAsc.ApplyGameplayEffectToSelf(added);
+                string valueException = TryAdvance(valueAsc, 1.1f);
+                check($"TM-2 값 변경 이벤트에서 GE를 걸면 → 예외 없이 실행마다 걸림(Base 111, 2개) (관측 예외 {valueException}, Base {valueAsc.GetAttributeBaseValue(health)}, 걸린 GE {CountActive(valueAsc, added)})", valueException == "없음" && Approx(valueAsc.GetAttributeBaseValue(health), 111f) && CountActive(valueAsc, added) == 2);
+
+                AbilitySystemComponent removeAsc = MakeAsc();
+                removeAsc.ApplyGameplayEffectToSelf(first);
+                ActiveGameplayEffectHandle removeTarget = removeAsc.ApplyGameplayEffectToSelf(second);
+                removeAsc.ApplyGameplayEffectToSelf(second);
+                removeAsc.OnPeriodicGameplayEffectExecuteOnSelf += (_, spec, _) =>
+                {
+                    if (spec.Definition == first)
+                    {
+                        removeAsc.RemoveActiveGameplayEffect(removeTarget);
+                    }
+                };
+                string removeException = TryAdvance(removeAsc, 1.1f);
+                check($"TM-3 아직 처리 안 한 GE를 지우면 → 예외 없이 그 GE는 실행하지 않고 그 뒤 GE는 실행(Base 111) (관측 예외 {removeException}, Base {removeAsc.GetAttributeBaseValue(health)}, 남은 GE {CountActive(removeAsc, second)})", removeException == "없음" && Approx(removeAsc.GetAttributeBaseValue(health), 111f) && CountActive(removeAsc, second) == 1);
+
+                AbilitySystemComponent selfAsc = MakeAsc();
+                selfAsc.ApplyGameplayEffectToSelf(first);
+                selfAsc.ApplyGameplayEffectToSelf(second);
+                selfAsc.OnPeriodicGameplayEffectExecuteOnSelf += (_, spec, handle) =>
+                {
+                    if (spec.Definition == first)
+                    {
+                        selfAsc.RemoveActiveGameplayEffect(handle);
+                    }
+                };
+                string selfException = TryAdvance(selfAsc, 3.1f);
+                check($"TM-4 주기가 3번 밀린 GE가 첫 실행에서 자기를 지우면 → 한 번만 실행하고 뒤 GE는 3번 실행(Base 113) (관측 예외 {selfException}, Base {selfAsc.GetAttributeBaseValue(health)}, 남은 GE {CountActive(selfAsc, first)})", selfException == "없음" && Approx(selfAsc.GetAttributeBaseValue(health), 113f) && CountActive(selfAsc, first) == 0);
+
+                AbilitySystemComponent chainAsc = MakeAsc();
+                chainAsc.ApplyGameplayEffectToSelf(first);
+                bool secondApplied = false;
+                chainAsc.OnPeriodicGameplayEffectExecuteOnSelf += (_, spec, _) =>
+                {
+                    if (spec.Definition == first && !secondApplied)
+                    {
+                        secondApplied = true;
+                        chainAsc.ApplyGameplayEffectToSelf(second);
+                    }
+                };
+                string chainException = TryAdvance(chainAsc, 1.1f);
+                float chainBase = chainAsc.GetAttributeBaseValue(health);
+                string chainNextException = TryAdvance(chainAsc, 1.05f);
+                check($"TM-5 Tick 도중 걸린 주기 GE → 걸린 Tick엔 실행하지 않고(Base 110) 한 주기 뒤 실행(Base 121) (관측 예외 {chainException}·{chainNextException}, Base {chainBase} → {chainAsc.GetAttributeBaseValue(health)})", chainException == "없음" && chainNextException == "없음" && Approx(chainBase, 110f) && Approx(chainAsc.GetAttributeBaseValue(health), 121f));
+
+                GameplayEffectAsset expiring = MakeTimed(1f);
+                AbilitySystemComponent expireAsc = MakeAsc();
+                expireAsc.ApplyGameplayEffectToSelf(first);
+                expireAsc.ApplyGameplayEffectToSelf(expiring);
+                expireAsc.OnPeriodicGameplayEffectExecuteOnSelf += (_, _, _) => expireAsc.ApplyGameplayEffectToSelf(added);
+                string expireException = TryAdvance(expireAsc, 1.1f);
+                check($"TM-6 GE를 거는 콜백과 만료가 같은 Tick → 만료된 GE는 제거되고 걸린 GE는 남음 (관측 예외 {expireException}, 만료 GE {CountActive(expireAsc, expiring)}, 걸린 GE {CountActive(expireAsc, added)})", expireException == "없음" && CountActive(expireAsc, expiring) == 0 && CountActive(expireAsc, added) == 1);
+
+                // 같은 Tick에 만료된 둘 중 앞의 것이 지워질 때 뒤의 것을 다시 건다
+                AbilitySystemComponent MakeReapplyAsc(GameplayEffectAsset reapplied, int stacks, out ActiveGameplayEffectHandle handle)
+                {
+                    AbilitySystemComponent asc = MakeAsc();
+                    asc.ApplyGameplayEffectToSelf(expiring);
+                    handle = asc.ApplyGameplayEffectToSelf(reapplied);
+                    for (int i = 1; i < stacks; i++)
+                    {
+                        asc.ApplyGameplayEffectToSelf(reapplied);
+                    }
+
+                    asc.OnAnyGameplayEffectRemoved += removed =>
+                    {
+                        if (removed.Spec.Definition == expiring)
+                        {
+                            asc.ApplyGameplayEffectToSelf(reapplied);
+                        }
+                    };
+                    return asc;
+                }
+
+                GameplayEffectAsset MakeStackingTimed(GameplayEffectStackingDurationPolicy durationPolicy, GameplayEffectStackingExpirationPolicy expirationPolicy)
+                {
+                    GameplayEffectAsset ge = MakeTimed(1f);
+                    SetPrivateField(ge, "_stackingType", GameplayEffectStackingType.AggregateByTarget);
+                    SetPrivateField(ge, "_stackLimitCount", 3);
+                    SetPrivateField(ge, "_stackDurationRefreshPolicy", durationPolicy);
+                    SetPrivateField(ge, "_stackExpirationPolicy", expirationPolicy);
+                    return ge;
+                }
+
+                GameplayEffectAsset refreshed = MakeStackingTimed(GameplayEffectStackingDurationPolicy.RefreshOnSuccessfulApplication, GameplayEffectStackingExpirationPolicy.ClearEntireStack);
+                AbilitySystemComponent refreshAsc = MakeReapplyAsc(refreshed, 1, out ActiveGameplayEffectHandle refreshHandle);
+                string refreshException = TryAdvance(refreshAsc, 1.1f);
+                bool keptAfterRefresh = refreshAsc.GetActiveGameplayEffect(refreshHandle) != null;
+                TryAdvance(refreshAsc, 0.9f);
+                bool keptBeforeNewEnd = refreshAsc.GetActiveGameplayEffect(refreshHandle) != null;
+                TryAdvance(refreshAsc, 0.2f);
+                bool keptAfterNewEnd = refreshAsc.GetActiveGameplayEffect(refreshHandle) != null;
+                check($"TM-7 같은 Tick의 앞 만료 콜백이 지속 시간을 갱신한 GE → 남아 있다가 갱신된 시각(2.1초)에 만료 (관측 예외 {refreshException}, 1.1초 {keptAfterRefresh}, 2.0초 {keptBeforeNewEnd}, 2.2초 {keptAfterNewEnd})", refreshException == "없음" && keptAfterRefresh && keptBeforeNewEnd && !keptAfterNewEnd);
+
+                GameplayEffectAsset neverRefreshed = MakeStackingTimed(GameplayEffectStackingDurationPolicy.NeverRefresh, GameplayEffectStackingExpirationPolicy.ClearEntireStack);
+                AbilitySystemComponent neverAsc = MakeReapplyAsc(neverRefreshed, 1, out ActiveGameplayEffectHandle neverHandle);
+                string neverException = TryAdvance(neverAsc, 1.1f);
+                check($"TM-8 NeverRefresh라 다시 걸어도 시간이 갱신되지 않은 GE → 그대로 만료 (관측 예외 {neverException}, 남은 GE {CountActive(neverAsc, neverRefreshed)})", neverException == "없음" && neverAsc.GetActiveGameplayEffect(neverHandle) == null && CountActive(neverAsc, neverRefreshed) == 0);
+
+                GameplayEffectAsset singleStack = MakeStackingTimed(GameplayEffectStackingDurationPolicy.RefreshOnSuccessfulApplication, GameplayEffectStackingExpirationPolicy.RemoveSingleStackAndRefreshDuration);
+                AbilitySystemComponent singleAsc = MakeReapplyAsc(singleStack, 2, out ActiveGameplayEffectHandle singleHandle);
+                string singleException = TryAdvance(singleAsc, 1.1f);
+                check($"TM-9 스택 하나씩 만료되는 GE(스택 2)를 갱신하며 다시 걸면 → 스택을 빼지 않고 3 (관측 예외 {singleException}, 스택 {singleAsc.GetCurrentStackCount(singleHandle)})", singleException == "없음" && singleAsc.GetCurrentStackCount(singleHandle) == 3);
+            }
+            finally
+            {
+                foreach (UnityEngine.Object target in created)
+                {
+                    UnityEngine.Object.DestroyImmediate(target);
+                }
+            }
         }
 
         // ── SF. 만료와 주기 실행이 같은 시각에 겹칠 때(UE CheckForFinalPeriodicExec — GameplayEffect.cpp:5405-5456) ──

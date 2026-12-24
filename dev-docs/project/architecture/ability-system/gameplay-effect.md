@@ -121,6 +121,7 @@ flowchart TD
 - 남은 시간은 `끝 시각 − 지금`.
 - **누가 Tick하나:** `AbilitySystemTicker`가 PlayerLoop의 Update 단계 끝(모든 스크립트 `Update`·코루틴 뒤, `LateUpdate` 앞)에서 살아 있는 ASC를 등록 순서대로 Tick한다. ASC가 꺼져 있거나 GameObject가 비활성이어도 GE의 시간·주기 실행·만료는 흐른다. UE도 GE 타이머를 월드 TimerManager로 돌려 Actor·컴포넌트 Tick과 무관하고, TimerManager는 액터 Tick 그룹 뒤에 돈다.
   - 그래서 스크립트 `Update`에서 읽는 GE 상태는 지난 프레임 Tick 결과이고, `LateUpdate`에서 읽으면 이번 프레임 결과다. 적용·제거 API는 부르는 즉시 반영된다.
+  - Tick 도중 콜백(주기 실행·값 변경 이벤트 구독자 등)이 같은 ASC에 GE를 걸거나 지워도 된다. Tick은 시작할 때의 목록을 돌며, 도중에 걸린 GE는 다음 Tick부터 처리하고 아직 처리하지 않은 채 지워진 GE는 건너뛴다. 만료는 처리 직전에 끝 시각을 다시 보므로, 같은 Tick의 앞선 콜백이 지속 시간을 갱신한 GE는 남는다.
   - 한 ASC의 Tick 중 콜백(제거·태그·값 변경 이벤트 구독자)이 예외를 던지면 기록하고 다음 ASC로 넘어간다.
 - 시계는 컨테이너가 읽는 `Time.timeAsDouble`이라 `timeScale`을 따르고, 절대 시각(적용·다음 주기·끝 시각)은 double이다. UE GAS는 이 값들을 float로 두고 타이머 내부만 double로 잰다.
 
