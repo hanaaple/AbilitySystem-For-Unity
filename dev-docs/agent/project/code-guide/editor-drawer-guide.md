@@ -29,6 +29,8 @@
 | `SubclassOfDrawer.DrawSelector / CollectArrayTypes / CollectSiblingTypes` | **직접 경로** 재사용 조각. 중복 제외 등 정책이 필요한 전용 드로어가 제외 타입을 모아(`CollectSiblingTypes`/`CollectArrayTypes`) 필터의 `ExcludedTypes`에 넣고 `DrawSelector`에 넘겨 조립한다. `SubclassOf`의 AQN 문자열 프로퍼티는 `SubclassOfDrawer.GetTypeNameProperty`로 꺼낸다. |
 | `SubclassAdvancedDropdown` | 검색 가능한 네이티브 타입 선택 팝업(Add Component 창과 동일). 두 선택기 드로어·`TypeChoiceList`가 내부적으로 사용. 트리 형태 — 클래스에 `Core.Common.SubclassMenuAttribute("폴더/하위폴더")`를 붙이면 그 폴더에, 안 붙이면 `Default` 폴더에 놓인다(항목 이름은 항상 클래스 이름). |
 | `AdvancedDropdownSearch` | `AdvancedDropdown` 검색 동작 조정 — 검색 후보(`SetSearchableItems`, 구분선 제외·검색용 항목 바꾸기·추가 항목)·일치 판정과 결과 순서(`SetSearchOrder`)·선택 위치(`SelectSearchResult`). 공개 API가 없어 Unity 내부를 리플렉션으로 쓰고, 실패하면 Unity 기본 검색으로 돌아간다. 새 `AdvancedDropdown`을 만들면 최소한 `SetSearchableItems(this, root, null)`로 구분선 버그를 막는다. |
+| `DataValidationStatusBox` | 인스펙터에 대상(`Core.Common.IDataValidatable`)의 데이터 검증 결과를 오류·경고 상자로 그린다(문제 없으면 안 그림). 인스펙터가 필드로 하나 들고 `OnInspectorGUI` 맨 위에서 `Draw(target, target.name)` — Layout마다 다시 검사한다. 검사 규칙은 데이터 타입의 `IsDataValid`에 두고, 인스펙터에서 경고 조건을 따로 판정하지 않는다. |
+| `DataValidationMenu` | `Tools/Ability System/Validate Data Assets` — `IDataValidatable`을 구현한 ScriptableObject 에셋 전부를 검사해 문제를 콘솔에 남긴다(에셋 context). 새 데이터 타입은 인터페이스만 구현하면 들어온다. |
 | `EditorDrawUtility` | Foldout Rect/볼드 스타일·보이는 직계 자식 목록(`GetVisibleChildren`) 등 반복 GUI 헬퍼. |
 | `FoldoutRows` | 접기 제목 + 들여쓴 필드 행 묶음(접으면 요약 한 줄). 드로어는 제목·행 목록·요약만 정하고 높이·그리기는 같은 행 목록으로 맡긴다. |
 | `Core.Common.IndentAttribute` + `IndentDrawer` | `[Indent(칸 수)]` — 기본 그리기 필드를 그 칸만큼 들여 그린다(`[Header]` 묶음 아래 필드를 제목보다 한 칸 들일 때). 목록 필드엔 목록째 걸리고, `[ConditionalShow]` 등 다른 속성 드로어와 체인으로 함께 동작한다. 들여쓰려고 필드를 Editor에서 직접 그리지 않는다. |
@@ -112,6 +114,7 @@
 
 ## 4. 참고 — 정리로 생긴 자산
 - 빌더: `TypeChoiceList` / 열거·스크립트 조회: `EditorTypeUtility`(`GetConcreteSubclasses`·`GetFilteredSubclasses`·`FindScript`)
+- 데이터 검증 표시: `DataValidationStatusBox`(인스펙터) · `DataValidationMenu`(전체 검사)
 - 타입 피커: `SubclassOf<T>`(+`SubclassOfDrawer`) · `SerializeReferenceSelectorDrawer`(+`SerializeReferenceSelectorAttribute`) · 후보 조건 `SubclassFilterAttribute` · 검색 팝업 `SubclassAdvancedDropdown` · 팝업 검색 조정 `AdvancedDropdownSearch`
 - 재사용 진입점: `DrawSelector`(그리기) · `CollectArrayTypes`/`CollectSiblingTypes`(제외 수집 코어)
 - 위치: 공용은 `Core/Common/Editor/`, 필드 속성은 `Core/Common/`

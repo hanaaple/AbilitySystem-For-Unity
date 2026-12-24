@@ -142,7 +142,7 @@ flowchart TD
 - **스택 빼기:** 제거 API에 뺄 스택 수를 주면 스택만 빼고, 남는 스택이 없으면 GE를 제거한다. 스택 수가 바뀌면 GE 이벤트 `OnStackChanged`와 부여 태그 개수 변경 이벤트로 알린다.
 - **넘침(overflow):** 합칠 때 스택이 상한에 차 있거나 넘치면 `OverflowEffects`를 걸고, 거부 설정이면 적용을 거부한다(Clear면 기존 스택도 지운다). UE 5.8처럼 새로 만들 때도 스택 수 0에서 넘침 처리를 거쳐, `OverflowEffects`가 첫 적용에도 걸린다.
   - 적용 중에 `OverflowEffects`가 그 GE를 지우면 Invalid 핸들을 돌려주고 적용 알림을 보내지 않는다. UE는 이때도 유효 핸들과 적용 알림을 보낸다(효과는 어느 쪽도 남지 않음).
-- **지속 시간 연장(ExtendDuration):** Spec을 바꾸기 전에 남은 시간을 받아 두고, 새 적용의 지속 시간에 더한 값을 새 지속 시간으로 삼아 지금부터 센다. 거부된 적용은 늘리지 않는다. 만료 정책이 ClearEntireStack이 아니면 스택 하나가 만료될 때 늘어난 총 지속 시간으로 다시 시작한다 — UE처럼 막지 않고, GE 인스펙터가 경고만 띄운다.
+- **지속 시간 연장(ExtendDuration):** Spec을 바꾸기 전에 남은 시간을 받아 두고, 새 적용의 지속 시간에 더한 값을 새 지속 시간으로 삼아 지금부터 센다. 거부된 적용은 늘리지 않는다. 만료 정책이 ClearEntireStack이 아니면 스택 하나가 만료될 때 늘어난 총 지속 시간으로 다시 시작한다 — UE처럼 막지 않고, [데이터 검증](#데이터-검증)이 경고로 알린다.
 
 ## Context · Spec 부가 정보
 
@@ -206,6 +206,28 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 
 상세는 → [gameplay-tag](gameplay-tag.md).
 
+## 데이터 검증
+
+잘못된 GE 설정을 에디터에서 알린다(UE `IsDataValid`). 알리기만 하고 저장·적용은 막지 않는다. 전부 에디터 전용(`#if UNITY_EDITOR`)이라 게임 빌드에는 들어가지 않는다.
+
+- **구조:** 검사할 수 있는 데이터는 `IDataValidatable.IsDataValid(context, pathName)`을 구현한다. 각 타입은 자기 필드만 검사하고 안에 든 데이터에 넘긴다 — GE → Modifier·Execution·Component → magnitude → ScalableFloat·커브 행·어트리뷰트·클래스 참조·태그. 문제는 `DataValidationContext`에 오류·경고로 모이고, 메시지는 위치 경로(`GE.Modifiers[0].Attribute: …`)로 시작한다. 결과는 UE처럼 Invalid > Valid > NotValidated 순으로 합친다.
+- **Component:** 기본 검사(같은 타입 둘 이상)를 하고, 하위 Component가 base를 부른 뒤 자기 규칙을 더한다.
+- **표시:** GE 인스펙터 맨 위 상태 상자(오류·경고, 문제 없으면 없음 — 그릴 때마다 다시 검사)와 메뉴 `Tools/Ability System/Validate Data Assets`(`IDataValidatable` ScriptableObject 전부를 검사해 콘솔에 남김, 로그를 누르면 Project 창에서 에셋 강조).
+
+| 검사 | 등급 | 출처 |
+|---|---|---|
+| 커브 테이블은 있는데 행 이름이 비었거나 테이블에 없음 | 오류 | UE |
+| 커브 테이블 없이 행 이름만 있음(런타임은 Value만 씀) | 경고 | 이 프로젝트 |
+| Component 목록의 빈 칸 | 경고 | UE |
+| 같은 Component 타입 둘 이상 | 오류 | UE |
+| Duration·스택에서 ExtendDuration + Expiration≠ClearEntireStack | 경고 | UE |
+| Instant인데 Stacking Type이 None이 아님 | 경고 | UE |
+| Instant인데 Target Tags 부여 태그 / Ongoing 태그 조건 | 오류 | UE |
+| 주기형(Instant 아님·Period>0)인데 Remove Other | 오류 | UE |
+| Modifier·캡처 어트리뷰트가 비었거나 Set 타입·필드를 못 찾음 | 오류 | 이 프로젝트 |
+| MMC 클래스가 비었거나·못 찾거나·추상 / Execution 클래스를 못 찾거나 추상(비어 있는 것은 UE처럼 알리지 않음) | 오류 | 이 프로젝트 |
+| GE 안 태그 자리(태그 조건·쿼리·SetByCaller 키·Component 태그)에 미등록 태그 | 오류 | 이 프로젝트 |
+
 ## 질의·이벤트
 
 - **`GameplayEffectQuery`** — 태그 질의 4종(Owning·Effect·Source·Applied)·ModifyingAttribute·EffectSource·EffectDefinition + 무시 핸들·코드 델리게이트. ASC가 찾기·개수·남은 시간·끝나는 시각·레벨 변경·제거(`RemoveActiveEffectsWith…Tags`) API를 UE 이름으로 연다.
@@ -243,6 +265,7 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | `UGameplayEffect::DurationMagnitude` · `FGameplayEffectSpec::SetDuration` | `DurationMagnitude` · `SetDuration(값, 잠금)` | 지속 시간 어트리뷰트(Outgoing/Incoming Duration) 없음. 적용 때 확정한 값은 잠긴 Spec에도 넣는다(만료를 Spec 값으로 판정해서 — UE는 타이머에만 씀) |
 | `UGameplayEffect::MaxDurationMagnitude` | `MaxDurationMagnitude` | 같음 — Modifier Magnitude, 적용 Spec으로 계산 |
 | `RemoveActiveGameplayEffectBySourceEffect` | 같은 이름 | 파괴된 시전자를 넘기면 그 시전자가 건 것만 지운다(참조 비교). UE는 GC 시점에 따라 아무것도 안 지우거나 전부 지운다 — Unity `== null`이 파괴된 객체를 null로 보는 것도 피한다 |
+| `UGameplayEffect::IsDataValid` · `EditorStatusText` | `IDataValidatable.IsDataValid` · 인스펙터 상태 상자 · 전체 검사 메뉴 | 에디터 전용. 저장·제출 때 자동 검사(Data Validation 플러그인)는 없고 인스펙터·메뉴로 본다. 어트리뷰트·계산 클래스·미등록 태그 검사를 더했다 — 문자열로 저장한 참조(AQN·필드 이름·태그 이름)가 코드·태그 목록 변경으로 끊기는 것을 알린다 |
 | `FGameplayEffectSpecHandle` | (생략) | Spec이 이미 class |
 | Gameplay Cue | (없음) | 🔜 |
 
@@ -255,5 +278,4 @@ GE의 부가 동작은 `[SerializeReference]` Component 목록으로 붙인다(U
 | Gameplay Cue | GE 적용/해제 시 연출 트리거 |
 | Execution 부가 | Transient 집계기 · `PassedInTags` · Conditional GE |
 | 부가 Component | Chance to Apply · Additional Effects |
-| 데이터 검증 | 잘못된 GE 조합을 에디터에서 알리는 체계(UE `IsDataValid`) |
 | 지속 시간 어트리뷰트 | 시전자·대상 어트리뷰트로 지속 시간을 늘리고 줄이는 것(UE Outgoing/Incoming Duration · `CalculateModifiedDuration`) |

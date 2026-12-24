@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Tag
@@ -8,6 +9,9 @@ namespace Core.AbilitySystem.Tag
     /// <summary>태그 컨테이너를 상대로 평가하는 논리 질의(All/Any/None 등의 조합 조건).</summary>
     [Serializable]
     public struct GameplayTagQuery : IEquatable<GameplayTagQuery>
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         // 토큰 형식을 바꾸면 저장된 질의를 이 값으로 구분해 옮긴다. 필드가 없던 에셋은 0(InitialVersion)으로 읽혀 지금 형식과 같다
         [SerializeField] private int _tokenStreamVersion;
@@ -188,6 +192,23 @@ namespace Core.AbilitySystem.Tag
         {
             return _tagDictionary ?? (IReadOnlyList<GameplayTag>)Array.Empty<GameplayTag>();
         }
+
+#if UNITY_EDITOR
+        /// <summary>쿼리에 쓰인 태그가 모두 등록돼 있는지.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = DataValidationResult.NotValidated;
+            if (_tagDictionary != null)
+            {
+                foreach (GameplayTag gameplayTag in _tagDictionary)
+                {
+                    result = result.Combine(gameplayTag.IsDataValid(context, pathName));
+                }
+            }
+
+            return result;
+        }
+#endif
 
         private static bool ListEquals<T>(List<T> left, List<T> right)
         {

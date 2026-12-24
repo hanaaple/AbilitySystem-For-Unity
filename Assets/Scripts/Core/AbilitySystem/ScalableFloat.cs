@@ -1,4 +1,5 @@
 using System;
+using Core.Common;
 using Core.Common.Curve;
 using UnityEngine;
 
@@ -8,6 +9,9 @@ namespace Core.AbilitySystem
     /// <remarks>UE: FScalableFloat</remarks>
     [Serializable]
     public struct ScalableFloat
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         [SerializeField] private float _value;
         [SerializeField] private CurveTableRowHandle _curve;
@@ -46,5 +50,14 @@ namespace Core.AbilitySystem
 
             return _value;
         }
+
+#if UNITY_EDITOR
+        /// <summary>커브 테이블 행 설정을 검사한다 — 테이블이 있는데 행이 비었거나 없으면 오류, 테이블 없이 행 이름만 있으면 경고.</summary>
+        /// <remarks>UE: FScalableFloat::IsDataValid</remarks>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            return _curve.IsDataValid(context, pathName);
+        }
+#endif
     }
 }

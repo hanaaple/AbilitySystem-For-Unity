@@ -1,4 +1,5 @@
 using System;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Effect
@@ -23,6 +24,9 @@ namespace Core.AbilitySystem.Effect
     /// </summary>
     [Serializable]
     public class AttributeBasedFloat
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         // 캡처 대상(어디서·무엇을·snapshot 여부). "무엇을 캡처하나"는 여기가, "어떻게 소비하나"(Base/Current)는 captureValueType가 담는다.
         [SerializeField] private GameplayEffectAttributeCaptureDefinition _backingAttribute;
@@ -67,5 +71,17 @@ namespace Core.AbilitySystem.Effect
             float postMultiplyAdditive = _postMultiplyAdditive.GetValueAtLevel(level, contextString);
             return (capturedValue + preMultiplyAdditive) * coefficient + postMultiplyAdditive;
         }
+
+#if UNITY_EDITOR
+        /// <summary>캡처 대상 어트리뷰트와 계수들의 설정을 검사한다.</summary>
+        /// <remarks>UE: FAttributeBasedFloat::IsDataValid</remarks>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = _backingAttribute.IsDataValid(context, $"{pathName}.BackingAttribute");
+            result = result.Combine(_coefficient.IsDataValid(context, $"{pathName}.Coefficient"));
+            result = result.Combine(_preMultiplyAdditive.IsDataValid(context, $"{pathName}.PreMultiplyAdditive"));
+            return result.Combine(_postMultiplyAdditive.IsDataValid(context, $"{pathName}.PostMultiplyAdditive"));
+        }
+#endif
     }
 }

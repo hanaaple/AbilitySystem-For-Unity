@@ -21,6 +21,23 @@ namespace Core.AbilitySystem.GameplayEffectComponents
             SetAndApplyTargetTagChanges(_inheritableGrantedTagsContainer);
         }
 
+#if UNITY_EDITOR
+        /// <remarks>UE: UTargetTagsGameplayEffectComponent::IsDataValid</remarks>
+        public override DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = base.IsDataValid(context, pathName);
+
+            GameplayEffectAsset owner = GetOwner();
+            if (owner != null && owner.Type == GameplayEffectType.Instant && !_inheritableGrantedTagsContainer.CombinedTags.IsEmpty())
+            {
+                context.AddError($"{pathName}: Instant GE는 대상에 남지 않아 이 Component가 태그를 부여할 수 없다.");
+                result = DataValidationResult.Invalid;
+            }
+
+            return result.Combine(_inheritableGrantedTagsContainer.IsDataValid(context, $"{pathName}.InheritableGrantedTagsContainer"));
+        }
+#endif
+
         /// <summary>설정된 부여 태그 묶음.</summary>
         /// <remarks>UE: UTargetTagsGameplayEffectComponent::GetConfiguredTargetTagChanges</remarks>
         public InheritedTagContainer GetConfiguredTargetTagChanges()

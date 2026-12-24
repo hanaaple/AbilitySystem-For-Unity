@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using Core.AbilitySystem.Tag;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Effect
@@ -9,6 +10,9 @@ namespace Core.AbilitySystem.Effect
     /// <remarks>UE: FGameplayTagRequirements</remarks>
     [Serializable]
     public class GameplayTagRequirements : IEquatable<GameplayTagRequirements>
+#if UNITY_EDITOR
+        , IDataValidatable
+#endif
     {
         [Tooltip("모두 있어야 하는 태그.")]
         [SerializeField] private GameplayTagContainer _requireTags = new();
@@ -123,5 +127,15 @@ namespace Core.AbilitySystem.Effect
 
             return GameplayTagQuery.BuildQuery(rootQueryExpression);
         }
+
+#if UNITY_EDITOR
+        /// <summary>요구·무시 태그와 쿼리의 태그가 모두 등록돼 있는지.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = _requireTags.IsDataValid(context, $"{pathName}.RequireTags");
+            result = result.Combine(_ignoreTags.IsDataValid(context, $"{pathName}.IgnoreTags"));
+            return result.Combine(_tagQuery.IsDataValid(context, $"{pathName}.TagQuery"));
+        }
+#endif
     }
 }

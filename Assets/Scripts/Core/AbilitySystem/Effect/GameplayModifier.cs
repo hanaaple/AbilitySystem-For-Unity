@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using Core.AbilitySystem.Attribute;
+using Core.Common;
 
 namespace Core.AbilitySystem.Effect
 {
@@ -9,6 +10,9 @@ namespace Core.AbilitySystem.Effect
     // TODO(editor): 전용 PropertyDrawer로 분리 검토 — 지금은 GameplayEffectAssetDrawer 안에서만 그려 유일 소비처면 불필요.
     [Serializable]
     public struct GameplayModifier
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         // 대상 어트리뷰트(어느 Set의 어느 필드).
         [SerializeField] private GameplayAttribute _attribute;
@@ -51,5 +55,26 @@ namespace Core.AbilitySystem.Effect
         {
             return _attribute.ToAttributeHandle();
         }
+
+#if UNITY_EDITOR
+        /// <summary>바꿀 어트리뷰트, 크기 설정, Source·Target 태그 조건을 검사한다.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result;
+            if (_attribute.IsEmpty)
+            {
+                context.AddError($"{pathName}.Attribute: 바꿀 어트리뷰트가 비었다.");
+                result = DataValidationResult.Invalid;
+            }
+            else
+            {
+                result = _attribute.IsDataValid(context, $"{pathName}.Attribute");
+            }
+
+            result = result.Combine(_modifierMagnitude.IsDataValid(context, $"{pathName}.ModifierMagnitude"));
+            result = result.Combine(_sourceTags?.IsDataValid(context, $"{pathName}.SourceTags") ?? DataValidationResult.NotValidated);
+            return result.Combine(_targetTags?.IsDataValid(context, $"{pathName}.TargetTags") ?? DataValidationResult.NotValidated);
+        }
+#endif
     }
 }

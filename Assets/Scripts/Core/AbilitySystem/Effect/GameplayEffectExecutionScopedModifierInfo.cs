@@ -1,4 +1,5 @@
 using System;
+using Core.Common;
 using UnityEngine;
 
 namespace Core.AbilitySystem.Effect
@@ -12,6 +13,9 @@ namespace Core.AbilitySystem.Effect
     //  캡처 어트리뷰트 대신 Execution이 선언한 임시 변수 태그에도 걸 수 있게 한다.
     [Serializable]
     public class GameplayEffectExecutionScopedModifierInfo
+#if UNITY_EDITOR
+        : IDataValidatable
+#endif
     {
         [SerializeField] private GameplayEffectAttributeCaptureDefinition _capturedAttribute;
         [SerializeField] private GameplayModifierOperation _modifierOp;
@@ -34,5 +38,16 @@ namespace Core.AbilitySystem.Effect
 
         /// <summary>이 modifier가 적용되려면 Target이 갖춰야 할 태그 조건.</summary>
         public GameplayTagRequirements TargetTags => _targetTags;
+
+#if UNITY_EDITOR
+        /// <summary>대상 캡처 어트리뷰트, 크기 설정, Source·Target 태그 조건을 검사한다.</summary>
+        public DataValidationResult IsDataValid(DataValidationContext context, string pathName)
+        {
+            DataValidationResult result = _capturedAttribute.IsDataValid(context, $"{pathName}.CapturedAttribute");
+            result = result.Combine(_modifierMagnitude.IsDataValid(context, $"{pathName}.ModifierMagnitude"));
+            result = result.Combine(_sourceTags?.IsDataValid(context, $"{pathName}.SourceTags") ?? DataValidationResult.NotValidated);
+            return result.Combine(_targetTags?.IsDataValid(context, $"{pathName}.TargetTags") ?? DataValidationResult.NotValidated);
+        }
+#endif
     }
 }
