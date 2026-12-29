@@ -108,6 +108,9 @@ InitTestScene*.unity*
 # Local-only working files (NOW.md 재개 메모·STUDY-TODO 등 — 각 작업 환경이 자기 것을 유지, 미공유)
 dev-docs/local/
 
+# Local-only review data (ReviewDesk — 항목·답·대화·코드 사본)
+/.reviewdesk/
+
 # Claude Code local settings (personal, machine-specific)
 .claude/settings.local.json
 
